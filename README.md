@@ -2,6 +2,8 @@
 
 RecruitAI is a full-stack, AI-powered recruitment platform designed to automate the process of finding, filtering, and engaging with top-tier talent on LinkedIn. Instead of relying on naive keyword searches, RecruitAI acts as an autonomous recruiter—understanding the semantic intent behind your search, strictly filtering candidates based on their current roles and companies, and mathematically scoring them before generating personalized outreach messages.
 
+![RecruitAI Demo](demo.gif)
+
 ---
 
 ## ✨ Key Features
