@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RecruitAI — Intelligent Autonomous Sourcing</title>
+    <meta name="description" content="AI-powered recruitment platform that finds, filters, and ranks the best candidates from LinkedIn with transparent scoring.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Toast */
+        .toast-hidden { transform: translateY(100%); opacity: 0; pointer-events: none; }
+        .toast-visible { transform: translateY(0); opacity: 1; pointer-events: auto; }
+        .toast-transition { transition: all 0.3s ease-in-out; }
+        
+        /* Shimmer */
+        @keyframes shimmer {
+            0% { background-position: -1000px 0; }
+            100% { background-position: 1000px 0; }
+        }
+        .animate-shimmer {
+            background: linear-gradient(to right, #f6f7f8 4%, #edeef1 25%, #f6f7f8 36%);
+            background-size: 1000px 100%;
+            animation: shimmer 2s infinite linear;
+        }
+        
+        /* Candidate card hover */
+        .candidate-card {
+            transition: all 0.2s ease;
+        }
+        .candidate-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px -5px rgba(0,0,0,0.08), 0 4px 10px -6px rgba(0,0,0,0.04);
+        }
+        
+        /* Progress step animation */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeInUp 0.4s ease-out forwards;
+        }
+        
+        /* Collapse toggle */
+        .match-details { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+        .match-details.open { max-height: 300px; }
+
+        /* Skill badge */
+        .skill-badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid;
+            transition: all 0.15s ease;
+        }
+        .skill-badge:hover { transform: scale(1.05); }
+        
+        /* Score ring */
+        .score-ring {
+            width: 52px; height: 52px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 14px;
+            position: relative;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen pb-16">
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-10">
+        <div class="max-w-5xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="flex flex-col">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                    </div>
+                    <h1 class="text-xl font-extrabold text-gray-900 tracking-tight">RecruitAI</h1>
+                </div>
+                <p class="text-[11px] text-gray-400 mt-0.5 ml-[46px] font-medium tracking-wide uppercase">Intelligent Autonomous Sourcing</p>
+            </div>
+            <a href="#" id="linkedin-btn" onclick="window.location.href='/api/linkedin/auth?cb=' + new Date().getTime(); return false;" class="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-50 transition shadow-sm flex items-center space-x-2 text-sm">
+                <svg id="linkedin-icon" class="w-5 h-5 text-[#0a66c2]" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+                <span id="linkedin-text">Connect LinkedIn</span>
+            </a>
+        </div>
+    </header>
+
+    <div class="max-w-5xl mx-auto p-6 mt-6">
+        
+        <!-- Stepper -->
+        <div class="flex items-center justify-between mb-8 px-4 relative">
+            <div class="absolute top-1/2 left-10 right-10 h-0.5 bg-gray-200 -z-10 -translate-y-1/2"></div>
+            <div class="flex flex-col items-center">
+                <div id="step1-circle" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold mb-1.5 text-sm shadow-sm">1</div>
+                <span id="step1-text" class="text-xs font-semibold text-blue-600">Search</span>
+            </div>
+            <div class="flex flex-col items-center">
+                <div id="step2-circle" class="w-9 h-9 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold mb-1.5 text-sm">2</div>
+                <span id="step2-text" class="text-xs font-medium text-gray-500">Review</span>
+            </div>
+            <div class="flex flex-col items-center">
+                <div id="step3-circle" class="w-9 h-9 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold mb-1.5 text-sm">3</div>
+                <span id="step3-text" class="text-xs font-medium text-gray-500">Outreach</span>
+            </div>
+        </div>
+
+        <!-- Search Box -->
+        <div id="search-section" class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-8">
+            <h2 class="text-lg font-bold text-gray-900 mb-1">Build Your Search</h2>
+            <p class="text-gray-500 mb-6 text-sm">Answer a few questions to find the perfect candidate.</p>
+            
+            <input type="hidden" id="prompt">
+            
+            <!-- Wizard Step 1 -->
+            <div id="wizard-step-1" class="mb-5 transition-all duration-300">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">1. Which role are you looking for?</label>
+                <div class="flex space-x-3">
+                    <input type="text" id="wiz-role" list="role-suggestions" class="flex-1 border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none" placeholder="e.g. AI Engineer, Backend Developer">
+                    <datalist id="role-suggestions">
+                        <option value="Software Engineer">
+                        <option value="Frontend Developer">
+                        <option value="Backend Developer">
+                        <option value="AI/ML Engineer">
+                        <option value="Data Scientist">
+                        <option value="Product Manager">
+                        <option value="DevOps Engineer">
+                        <option value="Full Stack Developer">
+                        <option value="Data Engineer">
+                        <option value="Mobile Developer">
+                    </datalist>
+                    <button onclick="nextWizard(2)" class="bg-blue-600 text-white px-6 py-2.5 rounded-lg hover:bg-blue-700 font-semibold transition shadow-sm text-sm">Next →</button>
+                </div>
+            </div>
+            
+            <!-- Wizard Step 2 -->
+            <div id="wizard-step-2" class="mb-5 hidden opacity-0 transition-all duration-300">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">2. How many years of experience?</label>
+                <div class="flex space-x-3">
+                    <input type="text" id="wiz-exp" list="exp-suggestions" class="flex-1 border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none" placeholder="e.g. 5+, 3-5, 8+">
+                    <datalist id="exp-suggestions">
+                        <option value="0-2 (Junior)">
+                        <option value="3-5">
+                        <option value="5-8 (Senior)">
+                        <option value="8+">
+                        <option value="10+">
+                    </datalist>
+                    <button onclick="nextWizard(3)" class="bg-blue-600 text-white px-6 py-2.5 rounded-lg hover:bg-blue-700 font-semibold transition shadow-sm text-sm">Next →</button>
+                </div>
+            </div>
+            
+            <!-- Wizard Step 3 -->
+            <div id="wizard-step-3" class="mb-5 hidden opacity-0 transition-all duration-300">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">3. Any specific company?</label>
+                <div class="flex space-x-3">
+                    <input type="text" id="wiz-company" list="company-suggestions" class="flex-1 border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none" placeholder="e.g. Google, Amazon, or Any">
+                    <datalist id="company-suggestions">
+                        <option value="Any">
+                        <option value="Amazon">
+                        <option value="Microsoft">
+                        <option value="Google">
+                        <option value="Apple">
+                        <option value="Meta">
+                        <option value="Netflix">
+                        <option value="Nvidia">
+                    </datalist>
+                    <button onclick="finishWizard()" class="bg-green-600 text-white px-6 py-2.5 rounded-lg hover:bg-green-700 font-semibold transition shadow-sm text-sm">Done ✓</button>
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap gap-2 mb-6 mt-6">
+                <span class="text-[11px] font-semibold text-gray-400 mt-1 uppercase tracking-wider">Quick Prompts:</span>
+                <button onclick="fillPrompt('Java Developer', '3+', 'Amazon')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-3 py-1.5 rounded-full transition font-medium">⚡ Java at Amazon</button>
+                <button onclick="fillPrompt('Frontend Engineer', '2-4', 'Microsoft')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-3 py-1.5 rounded-full transition font-medium">⚡ Frontend at Microsoft</button>
+                <button onclick="fillPrompt('Backend Developer', '5+', 'Any')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-3 py-1.5 rounded-full transition font-medium">⚡ Senior Backend</button>
+                <button onclick="fillPrompt('Data Scientist', '4+', 'Any')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-3 py-1.5 rounded-full transition font-medium">⚡ Data Scientists 4+ Yrs</button>
+                <button onclick="fillPrompt('AI/ML Engineer', '5+', 'Google')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs px-3 py-1.5 rounded-full transition font-medium">⚡ AI/ML at Google</button>
+            </div>
+
+            <div id="action-buttons" class="hidden flex space-x-4 border-t border-gray-100 pt-5">
+                <button onclick="generateCandidates()" class="bg-blue-600 text-white px-6 py-2.5 rounded-lg hover:bg-blue-700 transition font-semibold shadow-sm text-sm flex items-center space-x-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <span>Step-by-Step Search</span>
+                </button>
+                <button onclick="runAutonomous()" class="bg-gray-900 text-white px-6 py-2.5 rounded-lg hover:bg-gray-800 transition font-semibold shadow-sm text-sm flex items-center space-x-2">
+                    <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"></path></svg>
+                    <span>AI Auto-Sourcing</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Progressive Loading -->
+        <div id="loading-progress" class="hidden mb-8">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                <h2 class="text-lg font-bold text-gray-900 mb-5">AI Search in Progress</h2>
+                <div id="progress-steps" class="space-y-3">
+                </div>
+                <div class="mt-6 space-y-3">
+                    <div class="bg-white p-4 rounded-lg border border-gray-100 flex items-center space-x-4">
+                        <div class="w-10 h-10 rounded-full animate-shimmer flex-shrink-0"></div>
+                        <div class="flex-1 space-y-2">
+                            <div class="h-3.5 bg-gray-200 rounded w-1/4 animate-shimmer"></div>
+                            <div class="h-3 bg-gray-200 rounded w-1/2 animate-shimmer"></div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg border border-gray-100 flex items-center space-x-4">
+                        <div class="w-10 h-10 rounded-full animate-shimmer flex-shrink-0"></div>
+                        <div class="flex-1 space-y-2">
+                            <div class="h-3.5 bg-gray-200 rounded w-1/3 animate-shimmer"></div>
+                            <div class="h-3 bg-gray-200 rounded w-2/5 animate-shimmer"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Filters Banner -->
+        <div id="filters-banner" class="hidden mb-5">
+            <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 flex flex-wrap items-center gap-3">
+                <span class="text-xs font-bold text-blue-800 uppercase tracking-wider">Active Filters:</span>
+                <div id="filter-tags" class="flex flex-wrap gap-2"></div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results" class="hidden">
+            <div class="flex justify-between items-end mb-4 pb-3">
+                <div>
+                    <h2 class="text-lg font-bold text-gray-900">Candidates Found</h2>
+                    <p id="results-summary" class="text-sm text-gray-500 mt-0.5"></p>
+                </div>
+                <span id="candidate-count" class="text-xs font-semibold text-gray-500 bg-gray-100 px-3 py-1.5 rounded-full"></span>
+            </div>
+            
+            <div id="candidate-list" class="space-y-4 mb-8"></div>
+            
+            <div class="flex justify-end">
+                <button id="generate-messages-btn" onclick="generateMessages()" class="bg-blue-600 text-white px-8 py-3 rounded-lg hover:bg-blue-700 transition font-semibold shadow-sm text-sm">
+                    Generate Outreach Messages →
+                </button>
+            </div>
+        </div>
+        
+        <!-- Messages Section -->
+        <div id="messages-section" class="hidden">
+            <h2 class="text-lg font-bold mb-4 border-b border-gray-200 pb-3 text-gray-900">Message Preview & Outreach</h2>
+            <div id="message-list" class="space-y-6 mb-8"></div>
+            
+            <div class="bg-blue-50 border border-blue-100 rounded-xl p-5 flex justify-between items-center">
+                <div>
+                    <h4 class="font-semibold text-blue-900 text-sm">Ready to wrap up?</h4>
+                    <p class="text-xs text-blue-700">Approve candidates and queue them in the database for record keeping.</p>
+                </div>
+                <button onclick="sendCampaign()" class="bg-blue-600 text-white px-6 py-2.5 rounded-lg font-semibold hover:bg-blue-700 transition shadow-sm text-sm">
+                    Approve & Save Campaign
+                </button>
+            </div>
+        </div>
+        
+        <!-- Campaign Status -->
+        <div id="campaign-status" class="hidden mt-8 p-6 bg-white border border-gray-200 rounded-xl shadow-sm text-center">
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-gray-900 text-white px-6 py-3 rounded-lg shadow-lg font-medium text-sm toast-hidden toast-transition z-50 flex items-center space-x-2">
+        <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+        <span id="toast-msg">Copied to clipboard!</span>
+    </div>
+
+    <script>
+        let currentCandidates = [];
+        let criteria = {};
+
+        // =============================================
+        // LinkedIn Status Check
+        // =============================================
+        async function checkStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+                if (data.linkedin_connected) {
+                    const btn = document.getElementById('linkedin-btn');
+                    const text = document.getElementById('linkedin-text');
+                    const icon = document.getElementById('linkedin-icon');
+                    
+                    text.innerText = "Connected to LinkedIn";
+                    text.classList.add("text-green-700", "font-semibold");
+                    
+                    icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>`;
+                    icon.setAttribute("fill", "none");
+                    icon.setAttribute("stroke", "currentColor");
+                    icon.classList.remove("text-[#0a66c2]");
+                    icon.classList.add("text-green-600");
+                    
+                    btn.classList.add("bg-green-50", "border-green-200");
+                    btn.classList.remove("bg-white", "border-gray-300");
+                    btn.href = "#";
+                    btn.onclick = (e) => e.preventDefault();
+                }
+            } catch (err) {
+                console.log("Status check failed", err);
+            }
+        }
+        window.onload = checkStatus;
+
+        // =============================================
+        // Wizard Functions
+        // =============================================
+        function nextWizard(step) {
+            const stepDiv = document.getElementById(`wizard-step-${step}`);
+            if(stepDiv) {
+                stepDiv.classList.remove('hidden');
+                setTimeout(() => { stepDiv.classList.remove('opacity-0'); }, 30);
+            }
+        }
+
+        function finishWizard() {
+            const role = document.getElementById('wiz-role').value || "Software Engineer";
+            const exp = document.getElementById('wiz-exp').value || "3";
+            const company = document.getElementById('wiz-company').value || "Any";
+            
+            const finalPrompt = `${role} with ${exp} years of experience at ${company}`;
+            document.getElementById('prompt').value = finalPrompt;
+            
+            document.getElementById('action-buttons').classList.remove('hidden');
+        }
+
+        function fillPrompt(role, exp, company) {
+            document.getElementById('wiz-role').value = role;
+            nextWizard(2);
+            document.getElementById('wiz-exp').value = exp;
+            nextWizard(3);
+            document.getElementById('wiz-company').value = company;
+            finishWizard();
+        }
+
+        // =============================================
+        // Toast
+        // =============================================
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = message;
+            toast.classList.remove('toast-hidden');
+            toast.classList.add('toast-visible');
+            setTimeout(() => {
+                toast.classList.remove('toast-visible');
+                toast.classList.add('toast-hidden');
+            }, 3000);
+        }
+
+        // =============================================
+        // Stepper
+        // =============================================
+        function updateStepper(step) {
+            for(let i=1; i<=3; i++) {
+                const circle = document.getElementById(`step${i}-circle`);
+                const text = document.getElementById(`step${i}-text`);
+                if(i < step) {
+                    circle.className = 'w-9 h-9 rounded-full bg-green-500 text-white flex items-center justify-center font-bold mb-1.5 text-sm shadow-sm';
+                    circle.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>';
+                    text.className = 'text-xs font-semibold text-green-600';
+                } else if(i === step) {
+                    circle.className = 'w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold mb-1.5 text-sm shadow-sm';
+                    circle.innerHTML = i;
+                    text.className = 'text-xs font-semibold text-blue-600';
+                } else {
+                    circle.className = 'w-9 h-9 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold mb-1.5 text-sm';
+                    circle.innerHTML = i;
+                    text.className = 'text-xs font-medium text-gray-500';
+                }
+            }
+        }
+
+        // =============================================
+        // Helpers
+        // =============================================
+        function getInitials(name) {
+            if (!name) return '?';
+            return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0,2);
+        }
+
+        function getScoreColor(score) {
+            if (score >= 85) return { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200', ring: 'border-green-400' };
+            if (score >= 70) return { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', ring: 'border-blue-400' };
+            if (score >= 50) return { bg: 'bg-yellow-50', text: 'text-yellow-700', border: 'border-yellow-200', ring: 'border-yellow-400' };
+            return { bg: 'bg-red-50', text: 'text-red-700', border: 'border-red-200', ring: 'border-red-400' };
+        }
+
+        function getConfidenceColor(confidence) {
+            if (confidence === 'Excellent Match') return 'bg-green-100 text-green-800 border-green-200';
+            if (confidence === 'Strong Match') return 'bg-green-50 text-green-700 border-green-200';
+            if (confidence === 'Good Match') return 'bg-blue-50 text-blue-700 border-blue-200';
+            if (confidence === 'Partial Match') return 'bg-yellow-50 text-yellow-700 border-yellow-200';
+            return 'bg-red-50 text-red-700 border-red-200';
+        }
+
+        // =============================================
+        // Progressive Loading
+        // =============================================
+        function showProgressiveLoading() {
+            const container = document.getElementById('progress-steps');
+            container.innerHTML = '';
+            document.getElementById('loading-progress').classList.remove('hidden');
+        }
+        
+        function updateProgressStage(msg) {
+            const container = document.getElementById('progress-steps');
+            
+            // Mark previous as done
+            const prev = container.querySelector('.progress-active');
+            if (prev) {
+                prev.querySelector('.progress-icon').innerHTML = '<svg class="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>';
+                prev.querySelector('.progress-text').classList.remove('text-gray-900');
+                prev.querySelector('.progress-text').classList.add('text-gray-500');
+                prev.classList.remove('progress-active');
+            }
+            
+            if (msg === "Done") return;
+            
+            const div = document.createElement('div');
+            div.className = 'flex items-center space-x-3 animate-fade-in progress-active';
+            div.innerHTML = `
+                <span class="progress-icon flex-shrink-0 w-5 h-5 flex items-center justify-center">
+                    <div class="w-4 h-4 border-2 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+                </span>
+                <span class="progress-text text-sm font-medium text-gray-900">${msg}</span>
+            `;
+            container.appendChild(div);
+        }
+
+        function hideProgressiveLoading() {
+            document.getElementById('loading-progress').classList.add('hidden');
+        }
+
+        // =============================================
+        // Render Filter Tags
+        // =============================================
+        function renderFilterBanner(criteria) {
+            const tags = document.getElementById('filter-tags');
+            tags.innerHTML = '';
+            
+            const addTag = (icon, label, value) => {
+                tags.innerHTML += `
+                    <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-800 border border-blue-200 shadow-sm">
+                        <span class="mr-1.5">${icon}</span>${label}: <span class="ml-1 font-bold">${value}</span>
+                    </span>
+                `;
+            };
+            
+            addTag('💼', 'Role', criteria.role);
+            if (criteria.company && criteria.company !== 'Any') {
+                addTag('🏢', 'Company', criteria.company);
+            }
+            addTag('📅', 'Experience', criteria.experience);
+            if (criteria.skills && criteria.skills.length > 0) {
+                addTag('🛠', 'Skills', criteria.skills.join(', '));
+            }
+            if (criteria.company && criteria.company !== 'Any') {
+                addTag('✓', 'Filter', 'Current Employees Only');
+            }
+            
+            document.getElementById('filters-banner').classList.remove('hidden');
+        }
+
+        // =============================================
+        // Render a Single Candidate Card
+        // =============================================
+        function renderCandidateCard(c) {
+            const initials = getInitials(c.name);
+            const colors = getScoreColor(c.match_score);
+            const confidenceClass = getConfidenceColor(c.confidence || 'Partial Match');
+            const cardId = `card-${c.id}`;
+            
+            // Skills badges
+            const skills = c.skills || [];
+            const skillsHtml = skills.length > 0 
+                ? skills.slice(0, 6).map(s => `<span class="skill-badge bg-gray-50 text-gray-700 border-gray-200">${s}</span>`).join('')
+                : '<span class="text-xs text-gray-400 italic">No skills detected</span>';
+            
+            // LinkedIn link
+            const lnLink = c.linkedin_url 
+                ? `<a href="${c.linkedin_url}" target="_blank" class="text-blue-600 hover:text-blue-800 text-xs font-semibold inline-flex items-center space-x-1 mt-3">
+                     <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+                     <span>View Profile</span>
+                   </a>` 
+                : '';
+            
+            // Match reasons
+            const reasons = c.match_reasons || [];
+            const reasonsHtml = reasons.map(r => {
+                let icon = '△';
+                let cls = 'text-gray-600';
+                if (r.startsWith('✓')) { icon = '✓'; cls = 'text-green-600'; }
+                else if (r.startsWith('✗')) { icon = '✗'; cls = 'text-red-500'; }
+                else { icon = '△'; cls = 'text-yellow-600'; }
+                return `<div class="flex items-start space-x-2 text-xs ${cls}"><span class="font-bold flex-shrink-0">${icon}</span><span>${r.substring(2)}</span></div>`;
+            }).join('');
+            
+            // Snippet (AI summary)
+            const snippet = c.snippet ? c.snippet.substring(0, 160) + (c.snippet.length > 160 ? '...' : '') : '';
+            
+            return `
+                <div class="candidate-card bg-white border border-gray-200 rounded-xl p-5" id="${cardId}">
+                    <div class="flex items-start space-x-4">
+                        <!-- Score Ring -->
+                        <div class="score-ring ${colors.bg} border-[3px] ${colors.ring} ${colors.text}">
+                            ${c.match_score}%
+                        </div>
+                        
+                        <!-- Main Content -->
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-start justify-between mb-1">
+                                <div>
+                                    <h3 class="font-bold text-gray-900">${c.name}</h3>
+                                    <p class="text-sm text-gray-600 font-medium">${c.role}${c.company && c.company !== 'Unknown' ? ` · ${c.company}` : ''}</p>
+                                </div>
+                                <span class="px-2.5 py-1 text-[11px] font-bold rounded-full border ${confidenceClass} flex-shrink-0 ml-3">${c.confidence || 'Match'}</span>
+                            </div>
+                            
+                            <!-- Meta Tags -->
+                            <div class="flex flex-wrap gap-1.5 mt-2.5">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-gray-100 text-gray-700">
+                                    <svg class="w-3 h-3 mr-1 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                                    ${c.role || '—'}
+                                </span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-gray-100 text-gray-700">
+                                    <svg class="w-3 h-3 mr-1 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                                    ${c.company || '—'}
+                                </span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-gray-100 text-gray-700">
+                                    <svg class="w-3 h-3 mr-1 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                    ${c.location || '—'}
+                                </span>
+                            </div>
+                            
+                            <!-- Skills -->
+                            <div class="mt-3 flex flex-wrap gap-1.5">
+                                ${skillsHtml}
+                            </div>
+                            
+                            <!-- AI Summary -->
+                            ${snippet ? `<p class="text-xs text-gray-500 mt-3 leading-relaxed border-l-2 border-gray-200 pl-3 italic">${snippet}</p>` : ''}
+                            
+                            <!-- Match Breakdown (Prominent) -->
+                            <div class="mt-4 bg-gray-50 rounded-lg p-3.5 border border-gray-100">
+                                <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Match Explanation</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+                                    ${reasonsHtml}
+                                </div>
+                            </div>
+                            
+                            <div class="mt-3 flex justify-end">
+                                ${lnLink}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // =============================================
+        // Render Empty State
+        // =============================================
+        function renderEmptyState(suggestions) {
+            let suggestionsHtml = '';
+            if (suggestions && suggestions.length > 0) {
+                suggestionsHtml = `
+                    <div class="mt-4 text-left max-w-md mx-auto">
+                        <p class="text-xs font-semibold text-gray-700 mb-2 uppercase tracking-wider">Suggestions:</p>
+                        <ul class="space-y-1.5">
+                            ${suggestions.map(s => `<li class="text-sm text-gray-600 flex items-start space-x-2"><span class="text-blue-500 mt-0.5">→</span><span>${s}</span></li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div class="text-center py-10 px-6 bg-gray-50 border border-gray-200 rounded-xl">
+                    <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-900 mb-1">No candidates exactly matched your search</h3>
+                    <p class="text-sm text-gray-500 max-w-sm mx-auto">Our filters are strict to ensure quality. Only candidates who meet all your criteria are shown.</p>
+                    ${suggestionsHtml}
+                </div>
+            `;
+        }
+
+        // =============================================
+        // Clear Previous State
+        // =============================================
+        function clearPreviousResults() {
+            // Hide sections
+            document.getElementById('results').classList.add('hidden');
+            document.getElementById('messages-section').classList.add('hidden');
+            document.getElementById('campaign-status').classList.add('hidden');
+            document.getElementById('filters-banner').classList.add('hidden');
+            
+            // Clear content
+            document.getElementById('candidate-list').innerHTML = '';
+            document.getElementById('message-list').innerHTML = '';
+            document.getElementById('campaign-status').innerHTML = '';
+            document.getElementById('filter-tags').innerHTML = '';
+            
+            // Reset global state
+            currentCandidates = [];
+            criteria = {};
+        }
+
+        // =============================================
+        // Main Search
+        // =============================================
+        async function generateCandidates() {
+            finishWizard();
+            const prompt = document.getElementById('prompt').value;
+            
+            clearPreviousResults();
+            showProgressiveLoading();
+            
+            try {
+                const res = await fetch('/api/search', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ prompt })
+                });
+                
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder("utf-8");
+                let resultData = null;
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    const chunk = decoder.decode(value, { stream: true });
+                    const lines = chunk.split('\\n');
+                    for (let line of lines) {
+                        if (!line.trim()) continue;
+                        try {
+                            const parsed = JSON.parse(line);
+                            updateProgressStage(parsed.msg);
+                            if (parsed.result) {
+                                resultData = parsed.result;
+                            }
+                        } catch (e) {
+                            console.error("Error parsing NDJSON line", e);
+                        }
+                    }
+                }
+                
+                currentCandidates = resultData.candidates;
+                criteria = resultData.criteria;
+                
+                hideProgressiveLoading();
+                updateStepper(2);
+                
+                // Show filter banner
+                renderFilterBanner(criteria);
+                
+                // Summary
+                document.getElementById('candidate-count').innerText = `${currentCandidates.length} profiles`;
+                document.getElementById('results-summary').innerText = 
+                    `Scanned ${resultData.total_fetched} profiles · ${resultData.total_after_filter} passed all filters`;
+                
+                const list = document.getElementById('candidate-list');
+                list.innerHTML = '';
+                
+                if (currentCandidates.length === 0) {
+                    list.innerHTML = renderEmptyState(resultData.suggestions);
+                    document.getElementById('generate-messages-btn').classList.add('hidden');
+                } else {
+                    document.getElementById('generate-messages-btn').classList.remove('hidden');
+                    currentCandidates.forEach(c => {
+                        list.innerHTML += renderCandidateCard(c);
+                    });
+                }
+                
+                document.getElementById('results').classList.remove('hidden');
+            } catch (err) {
+                hideProgressiveLoading();
+                alert("Error searching candidates: " + err);
+            }
+        }
+
+        // =============================================
+        // Generate Messages
+        // =============================================
+        async function generateMessages() {
+            updateStepper(3);
+            const list = document.getElementById('message-list');
+            
+            list.innerHTML = `
+                <div class="space-y-6">
+                    <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                        <div class="h-5 bg-gray-200 rounded w-1/4 animate-shimmer mb-4"></div>
+                        <div class="h-20 bg-gray-100 rounded animate-shimmer"></div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('messages-section').classList.remove('hidden');
+            
+            let html = '';
+            for (let i = 0; i < currentCandidates.length; i++) {
+                const c = currentCandidates[i];
+                try {
+                    const res = await fetch('/api/generate', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ candidate: c, company: criteria.company, role: criteria.role })
+                    });
+                    const data = await res.json();
+                    c.draft_message = data.message;
+                    
+                    const initials = getInitials(c.name);
+                    
+                    html += `
+                        <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+                            <div class="px-5 py-3.5 bg-gray-50 border-b border-gray-200 flex justify-between items-center">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-8 h-8 rounded-full bg-white border border-gray-300 flex items-center justify-center text-xs font-bold text-gray-600">${initials}</div>
+                                    <h3 class="font-semibold text-gray-800 text-sm">To: ${c.name}</h3>
+                                </div>
+                                <div class="flex items-center space-x-3">
+                                    <label class="flex items-center space-x-2 text-xs font-medium text-gray-700 cursor-pointer">
+                                        <input type="checkbox" id="approve-${c.id}" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4" checked>
+                                        <span>Approve</span>
+                                    </label>
+                                    <button onclick="copyAndOpen('${c.linkedin_url}', 'msg-${c.id}')" class="bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-md hover:bg-gray-50 transition flex items-center space-x-1.5 text-xs font-semibold shadow-sm">
+                                        <svg class="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                                        <span>Copy & Send</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="p-5">
+                                <textarea id="msg-${c.id}" class="w-full h-28 p-3 text-sm text-gray-700 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none resize-y">${c.draft_message}</textarea>
+                            </div>
+                        </div>
+                    `;
+                } catch (err) {
+                    console.error("Error generating for " + c.name, err);
+                }
+            }
+            list.innerHTML = html;
+        }
+
+        // =============================================
+        // Copy & Open
+        // =============================================
+        async function copyAndOpen(url, textAreaId) {
+            const text = document.getElementById(textAreaId).value;
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast("Message copied! Paste it in LinkedIn.");
+                if(url && url !== 'undefined') window.open(url, '_blank');
+            } catch (err) {
+                console.error("Failed to copy text: ", err);
+                alert("Failed to copy message. You can manually copy it from the text box.");
+                if(url && url !== 'undefined') window.open(url, '_blank');
+            }
+        }
+
+        // =============================================
+        // Send Campaign
+        // =============================================
+        async function sendCampaign() {
+            const approvedIds = [];
+            const messages = [];
+            
+            currentCandidates.forEach(c => {
+                const cb = document.getElementById(`approve-${c.id}`);
+                if (cb && cb.checked) {
+                    approvedIds.push(c.id);
+                    messages.push(document.getElementById(`msg-${c.id}`).value);
+                }
+            });
+            
+            if (approvedIds.length === 0) {
+                alert("No candidates approved!");
+                return;
+            }
+            
+            try {
+                await fetch('/api/send', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ candidate_ids: approvedIds, messages: messages })
+                });
+                
+                const statusDiv = document.getElementById('campaign-status');
+                statusDiv.classList.remove('hidden');
+                statusDiv.innerHTML = `
+                    <div class="w-14 h-14 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-900 mb-1">Campaign Queued</h3>
+                    <p class="text-sm text-gray-600">Background automation is now running for ${approvedIds.length} approved candidates.</p>
+                `;
+                
+                document.getElementById('messages-section').classList.add('opacity-50', 'pointer-events-none');
+                updateStepper(4);
+            } catch(err) {
+                alert("Error sending campaign.");
+            }
+        }
+
+        // =============================================
+        // AI Auto-Sourcing
+        // =============================================
+        async function runAutonomous() {
+            finishWizard();
+            const prompt = document.getElementById('prompt').value;
+            
+            clearPreviousResults();
+            showProgressiveLoading();
+            
+            try {
+                const res = await fetch('/api/autonomous', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ prompt })
+                });
+                
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder("utf-8");
+                let data = null;
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    const chunk = decoder.decode(value, { stream: true });
+                    const lines = chunk.split('\n');
+                    for (let line of lines) {
+                        if (!line.trim()) continue;
+                        try {
+                            const parsed = JSON.parse(line);
+                            updateProgressStage(parsed.msg);
+                            if (parsed.result) {
+                                data = parsed.result;
+                            }
+                        } catch (e) {
+                            console.error("Error parsing NDJSON line", e);
+                        }
+                    }
+                }
+                
+                hideProgressiveLoading();
+                
+                // Show filter banner
+                if (data.criteria) renderFilterBanner(data.criteria);
+                
+                const statusDiv = document.getElementById('campaign-status');
+                statusDiv.classList.remove('hidden');
+                
+                if (!data.candidates || data.candidates.length === 0) {
+                    statusDiv.innerHTML = `
+                        <div class="py-8">
+                            ${renderEmptyState(data.suggestions)}
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let autoHtml = '';
+                data.candidates.forEach(c => {
+                    const initials = getInitials(c.name);
+                    const colors = getScoreColor(c.match_score);
+                    const confidenceClass = getConfidenceColor(c.confidence || 'Partial Match');
+                    
+                    // Skills
+                    const skills = c.skills || [];
+                    const skillsHtml = skills.slice(0, 5).map(s => `<span class="skill-badge bg-gray-50 text-gray-700 border-gray-200">${s}</span>`).join('');
+                    
+                    // Match reasons
+                    const reasons = c.match_reasons || [];
+                    const reasonsHtml = reasons.map(r => {
+                        let icon = '△';
+                        let cls = 'text-gray-600';
+                        if (r.startsWith('✓')) { icon = '✓'; cls = 'text-green-600'; }
+                        else if (r.startsWith('✗')) { icon = '✗'; cls = 'text-red-500'; }
+                        else { icon = '△'; cls = 'text-yellow-600'; }
+                        return `<div class="flex items-start space-x-2 text-xs ${cls}"><span class="font-bold flex-shrink-0">${icon}</span><span>${r.substring(2)}</span></div>`;
+                    }).join('');
+                    
+                    autoHtml += `
+                        <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden mb-4 text-left candidate-card">
+                            <div class="p-5">
+                                <div class="flex items-start space-x-4">
+                                    <div class="score-ring ${colors.bg} border-[3px] ${colors.ring} ${colors.text}">
+                                        ${c.match_score}%
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-start justify-between">
+                                            <div>
+                                                <h3 class="font-bold text-gray-900">${c.name}</h3>
+                                                <p class="text-sm text-gray-600 font-medium">${c.role}${c.company && c.company !== 'Unknown' ? ` · ${c.company}` : ''}</p>
+                                            </div>
+                                            <span class="px-2.5 py-1 text-[11px] font-bold rounded-full border ${confidenceClass} flex-shrink-0 ml-3">${c.confidence || 'Match'}</span>
+                                        </div>
+                                        ${skills.length > 0 ? `<div class="mt-2 flex flex-wrap gap-1.5">${skillsHtml}</div>` : ''}
+                                        
+                                        <!-- Match Breakdown -->
+                                        <div class="mt-4 bg-gray-50 rounded-lg p-3.5 border border-gray-100">
+                                            <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Match Explanation</p>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+                                                ${reasonsHtml}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-between items-center">
+                                <a href="${c.url}" target="_blank" class="text-xs text-blue-600 hover:text-blue-800 font-semibold inline-flex items-center space-x-1">
+                                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+                                    <span>View Profile</span>
+                                </a>
+                                <button onclick="copyAndOpen('${c.url}', 'auto-msg-${c.id}')" class="bg-blue-600 text-white px-4 py-1.5 rounded-md hover:bg-blue-700 transition flex items-center space-x-1.5 text-xs font-semibold shadow-sm">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                                    <span>Copy & Message</span>
+                                </button>
+                            </div>
+                            <div class="px-5 py-3 border-t border-gray-100">
+                                <textarea id="auto-msg-${c.id}" class="w-full h-20 p-2.5 text-sm text-gray-700 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none resize-y">${c.draft_message}</textarea>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                statusDiv.innerHTML = `
+                    <div class="w-14 h-14 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    </div>
+                    <div class="text-center font-bold text-lg text-gray-900 mb-1">AI Auto-Sourcing Complete</div>
+                    <div class="text-sm text-gray-600 mb-6">Found ${data.candidates.length} top candidates matching your criteria:</div>
+                    <div class="max-w-3xl mx-auto">
+                        ${autoHtml}
+                    </div>
+                `;
+                
+                updateStepper(4);
+            } catch (err) {
+                hideProgressiveLoading();
+                const statusDiv = document.getElementById('campaign-status');
+                statusDiv.classList.remove('hidden');
+                statusDiv.innerHTML = `<div class="text-red-500 font-semibold text-sm">Error running AI Auto-Sourcing. Please try again.</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
