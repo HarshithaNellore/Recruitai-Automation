@@ -37,8 +37,8 @@ RecruitAI follows a lightweight client-server architecture:
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/yourusername/RecruitAI.git
-   cd RecruitAI
+   git clone https://github.com/HarshithaNellore/Recruitment-automation.git
+   cd Recruitment-automation
    ```
 
 2. **Install dependencies:**
@@ -92,7 +92,7 @@ Unlike traditional search tools, RecruitAI uses a **Filter-then-Rank** pipeline 
 ## 🤝 Contributing
 
 Contributions, issues, and feature requests are welcome! 
-Feel free to check [issues page](https://github.com/yourusername/RecruitAI/issues) if you want to contribute.
+Feel free to check [issues page](https://github.com/HarshithaNellore/RecruitAI/issues) if you want to contribute.
 
 ## 📝 License
 

@@ -1,5 +1,6 @@
 import sys
 import sqlite3
+# pyrefly: ignore [missing-import]
 from ddgs import DDGS
 from app import PromptParser, CandidateRanker, run_automation_campaign, DB_PATH
 

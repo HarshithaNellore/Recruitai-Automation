@@ -617,6 +617,7 @@ def run_automation_campaign(candidate_names, messages):
 def index():
     return send_from_directory('backend/static', 'index.html')
 
+#to check if the user is logged into LinkedIn.
 @app.route("/api/status", methods=["GET"])
 def api_status():
     env = dotenv_values(".env")
