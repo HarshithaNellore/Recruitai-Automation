@@ -1,6 +1,6 @@
 # RecruitAI: Autonomous LinkedIn Sourcing & Outreach
 
-![RecruitAI Demo](./recruitAi.gif)
+![RecruitAI Demo](./RecruitAI.gif)
 
 RecruitAI is a powerful, AI-driven recruitment automation platform. It allows recruiters to use plain-English prompts to search, rank, and autonomously reach out to hyper-targeted candidates on LinkedIn. 
 
