@@ -1,0 +1,56 @@
+export interface ScoreBreakdown {
+  role: number;
+  company: number;
+  experience: number;
+  skills: number;
+  seniority: number;
+}
+
+export interface Candidate {
+  id: number;
+  name: string;
+  role: string;
+  company: string;
+  linkedinUrl: string;
+  location: string;
+  snippet: string;
+  skills: string[];
+  matchScore: number;
+  confidence: string;
+  matchReasons: string[];
+  scoreBreakdown: ScoreBreakdown;
+  draftMessage?: string;
+  url?: string;
+}
+
+export interface Criteria {
+  role: string;
+  companies: string[];
+  experience: string;
+  minExp?: number;
+  maxExp?: number;
+  skills: string[];
+}
+
+export interface SearchResult {
+  criteria: Criteria;
+  candidates: Candidate[];
+  suggestions: string[];
+  totalFetched: number;
+  totalAfterFilter: number;
+}
+
+export interface AutonomousResult {
+  status: string;
+  criteria: Criteria;
+  candidates: Candidate[];
+  suggestions: string[];
+  totalFetched?: number;
+  totalAfterFilter?: number;
+}
+
+export interface ProgressStep {
+  step: number;
+  msg: string;
+  result?: SearchResult | AutonomousResult;
+}

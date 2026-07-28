@@ -1,99 +1,87 @@
-# RecruitAI — Intelligent Autonomous Sourcing 🚀
+# RecruitAI: Autonomous LinkedIn Sourcing & Outreach
 
-RecruitAI is a full-stack, AI-powered recruitment platform designed to automate the process of finding, filtering, and engaging with top-tier talent on LinkedIn. Instead of relying on naive keyword searches, RecruitAI acts as an autonomous recruiter—understanding the semantic intent behind your search, strictly filtering candidates based on their current roles and companies, and mathematically scoring them before generating personalized outreach messages.
+![RecruitAI Demo](./recruitAi.gif)
 
-![RecruitAI Demo](demo.gif)
+RecruitAI is a powerful, AI-driven recruitment automation platform. It allows recruiters to use plain-English prompts to search, rank, and autonomously reach out to hyper-targeted candidates on LinkedIn. 
 
----
-
-## ✨ Key Features
-
-*   **Intelligent Prompt Parsing:** Uses semantic mapping to understand job titles (e.g., searching for "AI Engineer" automatically includes "Machine Learning Engineer", "LLM Engineer", etc.).
-*   **Strict Constraint Filtering:** Enforces strict filters on **Current Role**, **Current Company**, and **Experience Range**. If you ask for a Google employee with 8+ years of experience, the engine will ruthlessly reject candidates who don't meet those exact criteria.
-*   **Transparent Weighted Scoring:** Candidates are ranked using a multi-factor algorithm (Role, Company, Experience, Skills, Seniority). Every candidate card includes a detailed ✓/✗ breakdown explaining exactly why they received their score.
-*   **Real-time Streaming UI:** Built with an elegant, Tailwind CSS-powered interface that consumes Server-Sent Events (NDJSON streams) to display real-time progress as the AI searches, filters, and ranks candidates.
-*   **AI Auto-Sourcing Mode:** A fully autonomous mode that parses your prompt, finds the top 3 best-matching candidates, and automatically drafts personalized LinkedIn outreach messages for them in a single click.
+It is completely stateless, extremely lightweight, and utilizes a stunning Glassmorphic UI.
 
 ---
 
-## 🏗 Architecture
+## 🌟 Key Features
 
-RecruitAI follows a lightweight client-server architecture:
+* **Natural Language Parsing**: Just type what you want (e.g., *"Find me 10 Senior Java Developers from Siemens, Amazon, or Meta"*). The system uses the **Groq API (Llama 3.3)** to instantly parse your requirements.
+* **Intelligent Auto-Sourcing**: Uses **SerpAPI** to perform parallel Google X-Ray searches across LinkedIn to find matching candidates. 
+* **Equal Representation**: Ensures search results don't heavily favor larger companies (like Amazon). If multiple companies are specified, RecruitAI queries each independently and round-robin sorts the final list so you get perfectly balanced results.
+* **Custom Candidate Count**: Supports exact candidate targets (e.g., extracting exactly 15 candidates).
+* **AI Message Generation**: Uses LLMs to draft personalized, hyper-contextual outreach messages for every single candidate.
+* **Autonomous LinkedIn Automation**: Uses **Playwright** to headlessly log into your LinkedIn, navigate to the targeted candidates, click "Connect", and send the personalized messages automatically.
+* **Premium UI**: Built with Next.js and Tailwind, featuring deep mesh gradients, glassmorphism (`backdrop-blur`), skeleton loaders, and staggered Framer-like animations.
 
-*   **Backend:** Python / Flask
-*   **Search Engine:** DuckDuckGo Search API (`ddgs`) targeting `site:linkedin.com/in` (bypassing the need for expensive commercial APIs).
-*   **Database:** SQLite (`recruitai.db`) for tracking candidate metrics and campaign status.
-*   **Frontend:** Single Page Application (SPA) built with Vanilla JavaScript and Tailwind CSS, served directly by Flask.
+---
+
+## 🛠️ Technology Stack
+
+* **Frontend**: Next.js 14 (App Router), React, Tailwind CSS (Glassmorphic design)
+* **Backend**: NestJS, TypeScript
+* **Search Engine**: SerpAPI (Google Search API)
+* **AI Engine**: Groq API (Llama 3.3)
+* **Browser Automation**: Playwright
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-*   Python 3.8+
-*   pip
+
+You will need the following API keys set up in your `.env` file at the root of the project:
+
+```env
+GROQ_API_KEY="your_groq_api_key"
+SERPAPI_KEY="your_serpapi_key"
+LINKEDIN_EMAIL="your_linkedin_login_email"
+LINKEDIN_PASSWORD="your_linkedin_password"
+```
 
 ### Installation
 
-1. **Clone the repository:**
+1. **Install Backend Dependencies:**
    ```bash
-   git clone https://github.com/HarshithaNellore/Recruitment-automation.git
-   cd Recruitment-automation
+   cd backend
+   npm install
    ```
 
-2. **Install dependencies:**
+2. **Install Frontend Dependencies:**
    ```bash
-   pip install -r requirements.txt
-   ```
-   *(Note: Ensure you have `Flask`, `duckduckgo_search`, `python-dotenv`, and `requests` installed).*
-
-3. **Environment Setup:**
-   Create a `.env` file in the root directory and add your LinkedIn API credentials (if you plan to use the automated outreach feature):
-   ```env
-   LINKEDIN_CLIENT_ID="your_client_id"
-   LINKEDIN_CLIENT_SECRET="your_client_secret"
-   LINKEDIN_REDIRECT_URI="http://127.0.0.1:5000/api/linkedin/callback"
-   LINKEDIN_ACCESS_TOKEN=""
+   cd frontend
+   npm install
    ```
 
-4. **Run the application:**
-   ```bash
-   flask run
-   ```
-   Or explicitly:
-   ```bash
-   python app.py
-   ```
+### Running the Application
 
-5. **Access the Dashboard:**
-   Open your browser and navigate to `http://127.0.0.1:5000`.
+1. **Start the Backend (NestJS)**
+   ```bash
+   cd backend
+   npm run start:dev
+   ```
+   The backend will run on `http://localhost:5000`.
+
+2. **Start the Frontend (Next.js)**
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+   The frontend will run on `http://localhost:3000`.
+
+Open your browser to `http://localhost:3000` and start auto-sourcing!
 
 ---
 
-## 🧠 How the Search Engine Works
+## 📝 Architecture Notes
 
-Unlike traditional search tools, RecruitAI uses a **Filter-then-Rank** pipeline to ensure maximum accuracy:
-
-1.  **Constraint Extraction:** The `PromptParser` breaks down natural language into explicit rules.
-2.  **Web Fetching:** The backend dynamically injects seniority hints (e.g., prepending "Senior") into DuckDuckGo queries to fetch high-quality LinkedIn profiles.
-3.  **Mandatory Filtering (Phase 1):** The engine parses the LinkedIn page title to extract the candidate's *current* role and company. Candidates failing mandatory constraints are dropped immediately.
-4.  **Weighted Scoring (Phase 2):** Survivors are scored out of 95 points based on alignment with the prompt.
-5.  **Streaming:** Progress and results are streamed back to the client via `application/x-ndjson`.
+* **Stateless Design**: RecruitAI operates without a database. Every query runs dynamically in real-time, pulling live data from the web and avoiding stale candidate pools.
+* **Headless Automation**: The Playwright automation script runs in headless mode to maximize speed, though it can be configured to run headfully for debugging purposes.
 
 ---
 
-## 🔒 Security & Privacy
-
-*   **No Web Scraping:** This tool relies on public search engine indexing (DuckDuckGo), respecting LinkedIn's primary domain boundaries.
-*   **Credential Safety:** The `.gitignore` file is configured to prevent `.env` files and SQLite databases from being pushed to version control.
-
----
-
-## 🤝 Contributing
-
-Contributions, issues, and feature requests are welcome! 
-Feel free to check [issues page](https://github.com/HarshithaNellore/RecruitAI/issues) if you want to contribute.
-
-## 📝 License
-
-This project is licensed under the MIT License.
+*Built by your AI Pair Programmer.*

@@ -1,0 +1,288 @@
+import { Injectable } from '@nestjs/common';
+import { RawCandidate, RankedCandidate, SearchCriteria } from '../shared/types';
+
+@Injectable()
+export class CandidateRankerService {
+  private isValidProfileUrl(url: string): boolean {
+    if (!url) return false;
+    const badPatterns = ['/company/', '/jobs/', '/dir/', '/posts/', '/pulse/', '/groups/', '/school/', '/learning/'];
+    return !badPatterns.some(p => url.includes(p));
+  }
+
+  private isPersonName(name: string, companies: string[]): boolean {
+    if (!name || name.trim().length < 2) return false;
+    const nameLower = name.toLowerCase().trim();
+    
+    if (companies && companies.length > 0) {
+      if (companies.some(company => nameLower.includes(company.toLowerCase()) || company.toLowerCase().includes(nameLower))) {
+        return false;
+      }
+    }
+    const badNameIndicators = [
+      'linkedin', 'jobs', 'hiring', 'careers', 'company', 'page', 'group', 'top ', 'profiles', 'people named',
+      'developer', 'engineer', 'manager', 'analyst', 'director', 'specialist', 'consultant', 'architect',
+      'expert', 'professional', 'freelance', 'services', 'agency', 'recruiter', 'student', 'intern', 'directory'
+    ];
+    return !badNameIndicators.some(ind => nameLower.includes(ind));
+  }
+
+  private roleMatches(candidateRole: string, roleFamily: string[]): boolean {
+    if (!candidateRole) return false;
+    const roleLower = candidateRole.toLowerCase().trim();
+    if (roleLower.includes('profiles') || roleLower.includes('directory') || roleLower.includes('jobs')) return false;
+    return roleFamily.some(synonym => roleLower.includes(synonym) || synonym.includes(roleLower));
+  }
+
+  private companyMatches(candidateCompany: string, candidateRole: string, snippet: string, requiredCompanies: string[]): boolean {
+    if (!requiredCompanies || requiredCompanies.length === 0) return true;
+    
+    for (const reqCompany of requiredCompanies) {
+      const reqLower = reqCompany.toLowerCase();
+      if (candidateCompany && candidateCompany.toLowerCase() !== 'unknown' && candidateCompany.toLowerCase().includes(reqLower)) {
+        return true;
+      }
+      if ((candidateRole || '').toLowerCase().includes(reqLower)) return true;
+      if ((snippet || '').toLowerCase().includes(reqLower)) return true;
+    }
+    
+    return false;
+  }
+
+  private scoreRole(candidateRole: string, criteria: SearchCriteria): [number, string] {
+    if (!candidateRole) return [0, '✗ Role: Unknown'];
+    
+    const roleLower = candidateRole.toLowerCase();
+    const reqRole = criteria.role.toLowerCase();
+    const roleFamily = criteria.roleFamily;
+
+    if (roleLower.includes(reqRole) || reqRole.includes(roleLower)) {
+      return [35, `✓ Role: ${candidateRole} (exact match)`];
+    }
+
+    for (const synonym of roleFamily) {
+      if (roleLower.includes(synonym) || synonym.includes(roleLower)) {
+        return [28, `✓ Role: ${candidateRole} (related role)`];
+      }
+    }
+
+    const reqWords = new Set(reqRole.split(' '));
+    const roleWords = new Set(roleLower.split(' '));
+    const overlap = [...reqWords].filter(x => roleWords.has(x));
+    
+    if (overlap.length > 0) {
+      const score = Math.floor(15 * overlap.length / reqWords.size);
+      return [score, `△ Role: ${candidateRole} (partial match)`];
+    }
+
+    return [0, `✗ Role: ${candidateRole} (no match)`];
+  }
+
+  private scoreCompany(candidateCompany: string, candidateRole: string, snippet: string, criteria: SearchCriteria): [number, string] {
+    const requiredCompanies = criteria.companies;
+    if (!requiredCompanies || requiredCompanies.length === 0) return [25, '✓ Company: Any (no restriction)'];
+    
+    for (const reqCompany of requiredCompanies) {
+      const reqLower = reqCompany.toLowerCase();
+      if (candidateCompany && candidateCompany.toLowerCase() !== 'unknown' && candidateCompany.toLowerCase().includes(reqLower)) {
+        return [25, `✓ Company: ${candidateCompany}`];
+      }
+      
+      if ((candidateRole || '').toLowerCase().includes(reqLower)) {
+        return [25, `✓ Company (in title): ${reqCompany}`];
+      }
+      
+      if ((snippet || '').toLowerCase().includes(reqLower)) {
+        return [25, `✓ Company (in snippet): ${reqCompany}`];
+      }
+    }
+    
+    return [0, `✗ Company: Not found (required: ${requiredCompanies.join(' OR ')})`];
+  }
+
+  private scoreExperience(candidateExpText: string, snippet: string, criteria: SearchCriteria): [number, string] {
+    const { minExp, maxExp } = criteria;
+    let foundExp: number | null = null;
+    const allText = `${candidateExpText || ''} ${snippet || ''}`.toLowerCase();
+    
+    const expMatches = allText.match(/(\d+)\+?\s*(?:years?|yrs?)\s*(?:of)?\s*(?:experience|exp)?/g);
+    if (expMatches) {
+      const numbers = expMatches.map(m => {
+        const match = m.match(/(\d+)/);
+        return match ? parseInt(match[1], 10) : 0;
+      });
+      foundExp = Math.max(...numbers);
+    }
+
+    let seniorityExp: number | null = null;
+    if (['principal', 'distinguished', 'fellow', 'vp '].some(kw => allText.includes(kw))) seniorityExp = 15;
+    else if (['staff', 'director'].some(kw => allText.includes(kw))) seniorityExp = 12;
+    else if (['lead', 'head '].some(kw => allText.includes(kw))) seniorityExp = 10;
+    else if (['senior', 'sr.', 'sr '].some(kw => allText.includes(kw))) seniorityExp = 7;
+    else if (['junior', 'jr.', 'jr ', 'intern', 'fresher', 'trainee', 'entry'].some(kw => allText.includes(kw))) seniorityExp = 1;
+
+    const estimatedExp = foundExp ?? seniorityExp;
+
+    if (estimatedExp !== null) {
+      if (minExp <= estimatedExp && estimatedExp <= maxExp) return [15, `✓ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
+      if (estimatedExp >= minExp && maxExp === 99) return [15, `✓ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
+      if (Math.abs(estimatedExp - minExp) <= 2) return [8, `△ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
+      return [3, `✗ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
+    }
+
+    return [7, `△ Experience: Unknown (required: ${criteria.experienceDisplay})`];
+  }
+
+  private scoreSkills(snippet: string, criteria: SearchCriteria): [number, string] {
+    const requiredSkills = criteria.skills || [];
+    if (requiredSkills.length === 0) return [15, '✓ Skills: No specific skills required'];
+    
+    const text = (snippet || '').toLowerCase();
+    const found: string[] = [];
+    const missing: string[] = [];
+    
+    for (const skill of requiredSkills) {
+      if (text.includes(skill.toLowerCase())) found.push(skill);
+      else missing.push(skill);
+    }
+
+    if (missing.length === 0) return [15, `✓ Skills: ${found.join(', ')}`];
+    if (found.length > 0) {
+      const score = Math.floor(15 * found.length / requiredSkills.length);
+      const reason = `△ Skills: Found ${found.join(', ')}` + (missing.length ? ` | Missing: ${missing.join(', ')}` : '');
+      return [score, reason];
+    }
+    return [0, `✗ Skills: Missing ${missing.join(', ')}`];
+  }
+
+  private scoreSeniority(candidateRole: string, snippet: string, criteria: SearchCriteria): [number, string] {
+    const { minExp } = criteria;
+    const allText = `${candidateRole || ''} ${snippet || ''}`.toLowerCase();
+    
+    const hasSenior = ['senior', 'lead', 'staff', 'principal', 'director', 'head', 'manager'].some(kw => allText.includes(kw));
+    const hasJunior = ['junior', 'intern', 'fresher', 'trainee', 'entry level'].some(kw => allText.includes(kw));
+
+    if (minExp >= 5 && hasSenior) return [5, '✓ Seniority: Senior level matches requirement'];
+    if (minExp >= 5 && hasJunior) return [0, '✗ Seniority: Junior level, but senior required'];
+    if (minExp <= 2 && hasJunior) return [5, '✓ Seniority: Entry level matches requirement'];
+    if (minExp <= 2 && hasSenior) return [1, '✗ Seniority: Senior level, but junior required'];
+    
+    return [3, '△ Seniority: Unable to determine'];
+  }
+
+  private getConfidenceLabel(score: number): string {
+    if (score >= 95) return 'Excellent Match';
+    if (score >= 85) return 'Strong Match';
+    if (score >= 70) return 'Good Match';
+    if (score >= 50) return 'Partial Match';
+    return 'Weak Match';
+  }
+
+  rank(candidates: RawCandidate[], criteria: SearchCriteria): RankedCandidate[] {
+    const filtered: RawCandidate[] = [];
+
+    // --- PHASE 1: MANDATORY FILTERS ---
+    for (const c of candidates) {
+      if (!this.isValidProfileUrl(c.linkedinUrl)) continue;
+      if (!this.isPersonName(c.name, criteria.companies)) continue;
+      if (!this.roleMatches(c.role, criteria.roleFamily)) continue;
+      if (!this.companyMatches(c.company, c.role, c.snippet, criteria.companies)) continue;
+      
+      const minExp = criteria.minExp;
+      if (minExp >= 5) {
+        const text = `${c.role || ''} ${c.snippet || ''}`.toLowerCase();
+        if (['junior', 'fresher', 'intern', 'trainee', 'entry level'].some(kw => text.includes(kw))) {
+          continue;
+        }
+      }
+      filtered.push(c);
+    }
+
+    // --- PHASE 2: WEIGHTED SCORING ---
+    const ranked: RankedCandidate[] = [];
+    for (const c of filtered) {
+      const matchReasons: string[] = [];
+      
+      const [roleScore, roleReason] = this.scoreRole(c.role, criteria);
+      matchReasons.push(roleReason);
+      
+      const [companyScore, companyReason] = this.scoreCompany(c.company, c.role, c.snippet, criteria);
+      matchReasons.push(companyReason);
+      
+      const [expScore, expReason] = this.scoreExperience(c.role, c.snippet, criteria);
+      matchReasons.push(expReason);
+      
+      const [skillsScore, skillsReason] = this.scoreSkills(c.snippet, criteria);
+      matchReasons.push(skillsReason);
+      
+      const [seniorityScore, seniorityReason] = this.scoreSeniority(c.role, c.snippet, criteria);
+      matchReasons.push(seniorityReason);
+
+      let total = roleScore + companyScore + expScore + skillsScore + seniorityScore;
+      total = Math.min(total, 95);
+      
+      if (total >= 50) {
+        ranked.push({
+          ...c,
+          matchScore: total,
+          confidence: this.getConfidenceLabel(total),
+          matchReasons,
+          scoreBreakdown: {
+            role: roleScore,
+            company: companyScore,
+            experience: expScore,
+            skills: skillsScore,
+            seniority: seniorityScore,
+          },
+        });
+      }
+    }
+
+    // Initial sort by score
+    ranked.sort((a, b) => b.matchScore - a.matchScore);
+
+    // If multiple companies were requested, round-robin them to ensure balanced representation
+    if (criteria.companies && criteria.companies.length > 1) {
+      const grouped: { [company: string]: RankedCandidate[] } = {};
+      
+      for (const c of ranked) {
+        let matchedCompany = 'Other';
+        for (const reqComp of criteria.companies) {
+          const reqLower = reqComp.toLowerCase();
+          if (
+            (c.company && c.company.toLowerCase() !== 'unknown' && c.company.toLowerCase().includes(reqLower)) ||
+            ((c.role || '').toLowerCase().includes(reqLower)) ||
+            ((c.snippet || '').toLowerCase().includes(reqLower))
+          ) {
+            matchedCompany = reqComp;
+            break;
+          }
+        }
+        
+        if (!grouped[matchedCompany]) {
+          grouped[matchedCompany] = [];
+        }
+        grouped[matchedCompany].push(c);
+      }
+      
+      const roundRobinRanked: RankedCandidate[] = [];
+      const keys = Object.keys(grouped);
+      let candidatesRemaining = true;
+      let index = 0;
+      
+      while (candidatesRemaining) {
+        candidatesRemaining = false;
+        for (const k of keys) {
+          if (index < grouped[k].length) {
+            roundRobinRanked.push(grouped[k][index]);
+            candidatesRemaining = true;
+          }
+        }
+        index++;
+      }
+      
+      return roundRobinRanked;
+    }
+
+    return ranked;
+  }
+}
