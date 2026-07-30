@@ -95,7 +95,7 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
   ): SearchCriteria {
     const roleLower = role.toLowerCase();
     let matchedFamily: string | null = null;
-    
+
     // Find role family
     const sortedFamilies = Object.keys(ROLE_FAMILIES).sort((a, b) => b.length - a.length);
     for (const familyKey of sortedFamilies) {
@@ -148,7 +148,7 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
 
   private fallbackExtract(prompt: string): SearchCriteria {
     const promptLower = prompt.toLowerCase().trim();
-    
+
     // --- 0. Extract Count ---
     let count: number | undefined = undefined;
     const countMatch = promptLower.match(/(?:find|get|need|show|hire|search for)?\s*(?:me\s+)?(\d+)\s+/i);

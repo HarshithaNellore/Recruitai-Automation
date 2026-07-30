@@ -33,11 +33,31 @@ export class CandidateRankerService {
     return roleFamily.some(synonym => roleLower.includes(synonym) || synonym.includes(roleLower));
   }
 
+  private isFormerEmployee(candidateRole: string, snippet: string, companyLower: string): boolean {
+    const text = `${candidateRole || ''} ${snippet || ''}`.toLowerCase();
+    
+    // 1. Matches "former engineer at microsoft", "ex-microsoft", "past: microsoft"
+    // We use \bex[\-\s] to safely catch "ex-" or "ex " without matching words like "experience"
+    const regexBefore = new RegExp(`(?:former|past|previous|previously|formerly|\\bex[\\-\\s])[\\s\\w\\W]{0,60}\\b${companyLower}\\b`, 'i');
+    if (regexBefore.test(text)) return true;
+
+    // 2. Matches "microsoft - former", "microsoft (past)", "microsoft • previous"
+    const regexAfter = new RegExp(`\\b${companyLower}\\b[\\s\\w\\W]{0,30}(?:former|past|previous|previously|formerly)`, 'i');
+    if (regexAfter.test(text)) return true;
+
+    return false;
+  }
+
   private companyMatches(candidateCompany: string, candidateRole: string, snippet: string, requiredCompanies: string[]): boolean {
     if (!requiredCompanies || requiredCompanies.length === 0) return true;
     
     for (const reqCompany of requiredCompanies) {
       const reqLower = reqCompany.toLowerCase();
+      
+      if (this.isFormerEmployee(candidateRole, snippet, reqLower)) {
+        continue;
+      }
+
       if (candidateCompany && candidateCompany.toLowerCase() !== 'unknown' && candidateCompany.toLowerCase().includes(reqLower)) {
         return true;
       }
@@ -83,6 +103,11 @@ export class CandidateRankerService {
     
     for (const reqCompany of requiredCompanies) {
       const reqLower = reqCompany.toLowerCase();
+
+      if (this.isFormerEmployee(candidateRole, snippet, reqLower)) {
+        continue;
+      }
+
       if (candidateCompany && candidateCompany.toLowerCase() !== 'unknown' && candidateCompany.toLowerCase().includes(reqLower)) {
         return [25, `✓ Company: ${candidateCompany}`];
       }

@@ -113,12 +113,56 @@ export class AutomationService {
 
   private async loginToLinkedIn(page: Page, email: string, password: string): Promise<boolean> {
     try {
-      await page.goto('https://www.linkedin.com/login', { waitUntil: 'networkidle' });
-      await page.waitForTimeout(1000);
+      await page.goto('https://www.linkedin.com/login', { waitUntil: 'domcontentloaded', timeout: 30000 });
+      
+      // Wait for the page to fully render so we can measure visibility accurately
+      await page.waitForTimeout(3000); 
+      
+      // LinkedIn aggressively injects hidden "honeypot" trap fields to confuse bots.
+      // Playwright's locators sometimes fail to filter them properly. 
+      // Instead, we evaluate natively in the browser to find the actual visible elements.
+      const usernameHandle = await page.evaluateHandle(() => {
+        const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="email"], #username, #session_key'));
+        return inputs.find(el => {
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && window.getComputedStyle(el).visibility !== 'hidden';
+        });
+      });
 
-      await page.fill('#username', email);
-      await page.fill('#password', password);
-      await page.click('[data-litms-control-urn="login-submit"]');
+      const passwordHandle = await page.evaluateHandle(() => {
+        const inputs = Array.from(document.querySelectorAll('input[type="password"], #password, #session_password'));
+        return inputs.find(el => {
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && window.getComputedStyle(el).visibility !== 'hidden';
+        });
+      });
+
+      const buttonHandle = await page.evaluateHandle(() => {
+        const btns = Array.from(document.querySelectorAll('button, input[type="submit"]'));
+        return btns.find(el => {
+          const rect = el.getBoundingClientRect();
+          const style = window.getComputedStyle(el);
+          if (rect.width === 0 || rect.height === 0 || style.visibility === 'hidden' || style.display === 'none') {
+            return false;
+          }
+          const text = (el as HTMLElement).innerText || (el as HTMLInputElement).value || '';
+          return text.trim().toLowerCase() === 'sign in';
+        });
+      });
+
+      const u = usernameHandle.asElement();
+      const p = passwordHandle.asElement();
+      const b = buttonHandle.asElement();
+
+      if (!u || !p || !b) {
+        this.logger.error('Could not find visible login elements. Saving screenshot to login-failed.png');
+        await page.screenshot({ path: 'login-failed.png' });
+        return false;
+      }
+
+      await u.fill(email);
+      await p.fill(password);
+      await b.click();
 
       // Wait for navigation after login
       await page.waitForTimeout(5000);

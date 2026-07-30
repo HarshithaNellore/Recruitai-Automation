@@ -47,7 +47,12 @@ export default function SearchBar({ onAutonomous, disabled }: SearchBarProps) {
 
       <div className="flex space-x-4 border-t border-gray-100 pt-5">
         <button 
-          onClick={() => prompt.trim() && onAutonomous(prompt)}
+          onClick={() => {
+            if (prompt.trim()) {
+              onAutonomous(prompt);
+              setPrompt('');
+            }
+          }}
           disabled={disabled || !prompt.trim()}
           className="bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 bg-[length:200%_auto] text-white px-6 py-2.5 rounded-xl hover:bg-[position:right_center] transition-all duration-500 font-semibold shadow-md hover:shadow-indigo-500/30 text-sm flex items-center space-x-2 disabled:opacity-50 border border-indigo-400/30"
         >
