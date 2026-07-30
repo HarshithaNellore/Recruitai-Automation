@@ -1,12 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SearchCriteria, RawCandidate } from '../shared/types';
 import { COMMON_SKILLS } from '../shared/role-families';
+import { CandidateRankerService } from './candidate-ranker.service';
+
 @Injectable()
 export class SearchService {
   private readonly logger = new Logger(SearchService.name);
   private serpApiKey: string | null = null;
 
-  constructor() {
+  constructor(private readonly ranker: CandidateRankerService) {
     this.serpApiKey = process.env.SERPAPI_KEY || null;
     if (this.serpApiKey) {
       this.logger.log('SerpAPI initialized for LinkedIn profile search');
@@ -32,75 +34,111 @@ export class SearchService {
   private async searchViaSerpApi(criteria: SearchCriteria): Promise<RawCandidate[]> {
     const companiesToSearch = criteria.companies && criteria.companies.length > 0 ? criteria.companies : [''];
     const candidates: RawCandidate[] = [];
+    const seenUrls = new Set<string>();
     
-    const targetFetch = criteria.count ? Math.max(15, criteria.count * 2) : 15;
-    const resultsPerCompany = Math.max(4, Math.ceil(targetFetch / companiesToSearch.length));
+    const maxPages = 3;
+    const resultsPerPage = 10;
+    const totalTarget = criteria.count || 10;
 
-    const promises = companiesToSearch.map(async (company) => {
+    // Distribute the target evenly across companies so each gets fair representation.
+    // e.g., 12 candidates across 3 companies = 4 per company.
+    const perCompanyTarget = companiesToSearch.length > 1
+      ? Math.max(2, Math.ceil(totalTarget / companiesToSearch.length))
+      : totalTarget;
+
+    let candidateId = 100;
+
+    // Search each company independently with its own budget
+    for (const company of companiesToSearch) {
       const query = company 
         ? `${criteria.searchTerm} ${company} site:linkedin.com/in`
         : `${criteria.searchTerm} site:linkedin.com/in`;
         
-      this.logger.log(`SerpAPI query: "${query}"`);
+      this.logger.log(`SerpAPI query: "${query}" (per-company target: ${perCompanyTarget})`);
 
-      const url = new URL('https://serpapi.com/search.json');
-      url.searchParams.set('q', query);
-      url.searchParams.set('engine', 'google');
-      url.searchParams.set('num', resultsPerCompany.toString());
-      url.searchParams.set('api_key', this.serpApiKey!);
+      // Build a single-company criteria to check per-company qualifying count
+      const singleCompanyCriteria: SearchCriteria = {
+        ...criteria,
+        companies: company ? [company] : [],
+      };
 
-      try {
-        const res = await fetch(url.toString());
-        if (!res.ok) {
-          this.logger.error(`SerpAPI error: ${await res.text()}`);
-          return [];
-        }
-        const data = await res.json();
-        return data.organic_results || [];
-      } catch (err: any) {
-        this.logger.error(`SerpAPI fetch error: ${err.message}`);
-        return [];
-      }
-    });
+      // Track candidates found for THIS company only
+      const companyCandidates: RawCandidate[] = [];
 
-    const resultsArrays = await Promise.all(promises);
-    
-    let candidateId = 100;
-    for (const results of resultsArrays) {
-      for (const r of results) {
-        const title = r.title || '';
-        const url = r.link || '';
-        const snippet = r.snippet || '';
+      for (let page = 0; page < maxPages; page++) {
+        const url = new URL('https://serpapi.com/search.json');
+        url.searchParams.set('q', query);
+        url.searchParams.set('engine', 'google');
+        url.searchParams.set('num', resultsPerPage.toString());
+        url.searchParams.set('start', (page * resultsPerPage).toString());
+        url.searchParams.set('api_key', this.serpApiKey!);
 
-        if (!url.includes('/in/')) continue;
-
-        const parts = title.split(' - ');
-        let name = parts.length > 0 ? parts[0].trim() : '';
-        name = name.replace(/\s*\|\s*LinkedIn\s*$/i, '').trim();
-
-        let currentRole = parts.length > 1 ? parts[1].replace(/\s*\|\s*LinkedIn\s*$/i, '').trim() : '';
-        let currentCompany = parts.length > 2 ? parts[2].replace(/\s*\|\s*LinkedIn\s*$/i, '').trim() : 'Unknown';
-        currentCompany = currentCompany.split('|')[0].trim();
-
-        const skillsFound: string[] = [];
-        const snippetLower = snippet.toLowerCase();
-        for (const skill of COMMON_SKILLS) {
-          if (snippetLower.includes(skill.toLowerCase())) {
-            skillsFound.push(skill.charAt(0).toUpperCase() + skill.slice(1));
+        try {
+          const res = await fetch(url.toString());
+          if (!res.ok) {
+            this.logger.error(`SerpAPI error (page ${page}): ${await res.text()}`);
+            break;
           }
-        }
+          const data = await res.json();
+          const results = data.organic_results || [];
 
-        if (name && name.length > 1) {
-          candidates.push({
-            id: candidateId++,
-            name,
-            role: currentRole,
-            company: currentCompany,
-            linkedinUrl: url,
-            location: '—',
-            snippet,
-            skills: skillsFound,
-          });
+          if (results.length === 0) {
+            this.logger.log(`SerpAPI returned 0 results for "${company}" page ${page}. Stopping pagination.`);
+            break;
+          }
+
+          for (const r of results) {
+            const title = r.title || '';
+            const profileUrl = r.link || '';
+            const snippet = r.snippet || '';
+
+            if (!profileUrl.includes('/in/')) continue;
+            if (seenUrls.has(profileUrl)) continue;
+            seenUrls.add(profileUrl);
+
+            const parts = title.split(' - ');
+            let name = parts.length > 0 ? parts[0].trim() : '';
+            name = name.replace(/\s*\|\s*LinkedIn\s*$/i, '').trim();
+
+            let currentRole = parts.length > 1 ? parts[1].replace(/\s*\|\s*LinkedIn\s*$/i, '').trim() : '';
+            let currentCompany = parts.length > 2 ? parts[2].replace(/\s*\|\s*LinkedIn\s*$/i, '').trim() : 'Unknown';
+            currentCompany = currentCompany.split('|')[0].trim();
+
+            const skillsFound: string[] = [];
+            const snippetLower = snippet.toLowerCase();
+            for (const skill of COMMON_SKILLS) {
+              if (snippetLower.includes(skill.toLowerCase())) {
+                skillsFound.push(skill.charAt(0).toUpperCase() + skill.slice(1));
+              }
+            }
+
+            if (name && name.length > 1) {
+              const candidate: RawCandidate = {
+                id: candidateId++,
+                name,
+                role: currentRole,
+                company: currentCompany,
+                linkedinUrl: profileUrl,
+                location: '—',
+                snippet,
+                skills: skillsFound,
+              };
+              companyCandidates.push(candidate);
+              candidates.push(candidate);
+            }
+          }
+
+          // Check per-company qualifying count
+          const ranked = this.ranker.rank(companyCandidates, singleCompanyCriteria);
+          this.logger.log(`SerpAPI page ${page} for "${company}": ${results.length} results, ${companyCandidates.length} raw, ${ranked.length} pass filters (per-company target: ${perCompanyTarget})`);
+
+          if (ranked.length >= perCompanyTarget) {
+            this.logger.log(`✓ Found ${ranked.length} qualifying candidates for "${company}" (target: ${perCompanyTarget}). Moving to next company.`);
+            break;
+          }
+        } catch (err: any) {
+          this.logger.error(`SerpAPI fetch error: ${err.message}`);
+          break;
         }
       }
     }

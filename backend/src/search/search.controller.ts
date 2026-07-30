@@ -53,8 +53,16 @@ export class SearchController {
       let suggestions: string[] = [];
       if (ranked.length === 0) {
         suggestions = this.searchService.generateEmptySuggestions(criteria);
+      } else if (criteria.count && ranked.length < criteria.count) {
+        suggestions = this.searchService.generateEmptySuggestions(criteria);
       }
       await this.delay(500);
+
+      // Build shortfall notice
+      let shortfallMessage: string | undefined;
+      if (criteria.count && ranked.length < criteria.count) {
+        shortfallMessage = `You requested ${criteria.count} candidates, but only ${ranked.length} matching profile(s) were found for the given criteria. Try broadening your search.`;
+      }
 
       // Final
       send({
@@ -71,8 +79,10 @@ export class SearchController {
           },
           candidates: ranked,
           suggestions,
+          shortfallMessage,
           totalFetched: rawCandidates.length,
           totalAfterFilter: ranked.length,
+          requestedCount: criteria.count || null,
         },
       });
       res.end();
@@ -112,6 +122,13 @@ export class SearchController {
       let suggestions: string[] = [];
       if (ranked.length === 0) {
         suggestions = this.searchService.generateEmptySuggestions(criteria);
+      } else if (criteria.count && ranked.length < criteria.count) {
+        suggestions = this.searchService.generateEmptySuggestions(criteria);
+      }
+
+      let shortfallMessage: string | undefined;
+      if (criteria.count && ranked.length < criteria.count) {
+        shortfallMessage = `You requested ${criteria.count} candidates, but only ${ranked.length} matching profile(s) were found for the given criteria. Try broadening your search.`;
       }
       
       send({
@@ -128,8 +145,10 @@ export class SearchController {
           },
           candidates: ranked,
           suggestions,
+          shortfallMessage,
           totalFetched: rawCandidates.length,
           totalAfterFilter: ranked.length,
+          requestedCount: criteria.count || null,
         },
       });
       res.end();

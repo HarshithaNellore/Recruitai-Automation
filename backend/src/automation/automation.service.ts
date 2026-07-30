@@ -114,10 +114,10 @@ export class AutomationService {
   private async loginToLinkedIn(page: Page, email: string, password: string): Promise<boolean> {
     try {
       await page.goto('https://www.linkedin.com/login', { waitUntil: 'domcontentloaded', timeout: 30000 });
-      
+
       // Wait for the page to fully render so we can measure visibility accurately
-      await page.waitForTimeout(3000); 
-      
+      await page.waitForTimeout(3000);
+
       // LinkedIn aggressively injects hidden "honeypot" trap fields to confuse bots.
       // Playwright's locators sometimes fail to filter them properly. 
       // Instead, we evaluate natively in the browser to find the actual visible elements.
@@ -200,18 +200,18 @@ export class AutomationService {
       if (!messageButton) {
         // Try the "Connect" button as an alternative, then message
         this.logger.warn(`No "Message" button found for ${candidate.name}. Trying "Connect"...`);
-        
+
         const connectButton = await page.$('button:has-text("Connect")');
         if (connectButton) {
           await connectButton.click();
           await page.waitForTimeout(1000);
-          
+
           // Look for "Add a note" button in the connect dialog
           const addNoteButton = await page.$('button:has-text("Add a note")');
           if (addNoteButton) {
             await addNoteButton.click();
             await page.waitForTimeout(500);
-            
+
             // Type the message in the note textarea
             const textarea = await page.$('#custom-message');
             if (textarea) {
@@ -219,7 +219,7 @@ export class AutomationService {
               const shortMessage = candidate.message.substring(0, 295);
               await textarea.fill(shortMessage);
               await page.waitForTimeout(500);
-              
+
               // Click "Send"
               const sendButton = await page.$('button:has-text("Send")');
               if (sendButton) {
@@ -231,7 +231,7 @@ export class AutomationService {
             }
           }
         }
-        
+
         this.logger.warn(`Could not message ${candidate.name} (not a connection)`);
         return false;
       }

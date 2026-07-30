@@ -140,6 +140,7 @@ export default function Home() {
             <CandidateList 
               candidates={autoResult.candidates}
               suggestions={autoResult.suggestions}
+              shortfallMessage={autoResult.shortfallMessage}
               totalFetched={autoResult.totalFetched || 0}
               totalAfterFilter={autoResult.totalAfterFilter || 0}
               onGenerateMessages={handleGenerateMessages}

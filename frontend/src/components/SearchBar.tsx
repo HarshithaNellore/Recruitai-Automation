@@ -50,7 +50,6 @@ export default function SearchBar({ onAutonomous, disabled }: SearchBarProps) {
           onClick={() => {
             if (prompt.trim()) {
               onAutonomous(prompt);
-              setPrompt('');
             }
           }}
           disabled={disabled || !prompt.trim()}

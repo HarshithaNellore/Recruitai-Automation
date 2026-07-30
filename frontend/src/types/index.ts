@@ -36,6 +36,8 @@ export interface SearchResult {
   criteria: Criteria;
   candidates: Candidate[];
   suggestions: string[];
+  shortfallMessage?: string;
+  requestedCount?: number | null;
   totalFetched: number;
   totalAfterFilter: number;
 }
@@ -45,6 +47,8 @@ export interface AutonomousResult {
   criteria: Criteria;
   candidates: Candidate[];
   suggestions: string[];
+  shortfallMessage?: string;
+  requestedCount?: number | null;
   totalFetched?: number;
   totalAfterFilter?: number;
 }

@@ -62,7 +62,6 @@ export class CandidateRankerService {
         return true;
       }
       if ((candidateRole || '').toLowerCase().includes(reqLower)) return true;
-      if ((snippet || '').toLowerCase().includes(reqLower)) return true;
     }
     
     return false;
@@ -114,10 +113,6 @@ export class CandidateRankerService {
       
       if ((candidateRole || '').toLowerCase().includes(reqLower)) {
         return [25, `✓ Company (in title): ${reqCompany}`];
-      }
-      
-      if ((snippet || '').toLowerCase().includes(reqLower)) {
-        return [25, `✓ Company (in snippet): ${reqCompany}`];
       }
     }
     

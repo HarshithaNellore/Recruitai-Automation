@@ -7,11 +7,12 @@ interface CandidateListProps {
   suggestions: string[];
   totalFetched: number;
   totalAfterFilter: number;
+  shortfallMessage?: string;
   onGenerateMessages: () => void;
   isGenerating?: boolean;
 }
 
-export default function CandidateList({ candidates, suggestions, totalFetched, totalAfterFilter, onGenerateMessages, isGenerating = false }: CandidateListProps) {
+export default function CandidateList({ candidates, suggestions, totalFetched, totalAfterFilter, shortfallMessage, onGenerateMessages, isGenerating = false }: CandidateListProps) {
   return (
     <div className="mb-8">
       <div className="flex justify-between items-end mb-4 pb-3">
@@ -25,6 +26,20 @@ export default function CandidateList({ candidates, suggestions, totalFetched, t
           {candidates.length} profiles
         </span>
       </div>
+
+      {shortfallMessage && (
+        <div className="mb-4 p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-3">
+          <span className="text-amber-500 text-xl mt-0.5">⚠️</span>
+          <div>
+            <p className="text-sm font-semibold text-amber-800">{shortfallMessage}</p>
+            {suggestions && suggestions.length > 0 && (
+              <ul className="mt-2 text-xs text-amber-700 list-disc list-inside space-y-1">
+                {suggestions.map((s, i) => <li key={i}>{s}</li>)}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
       
       <div className="space-y-4 mb-8">
         {candidates.length === 0 ? (
