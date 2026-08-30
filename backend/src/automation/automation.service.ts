@@ -42,6 +42,7 @@ export class AutomationService {
       this.logger.log('Launching browser...');
       browser = await chromium.launch({
         headless: process.env.NODE_ENV === 'production' || process.env.RENDER === 'true' || true, // Force headless for server environments
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
         slowMo: 500,     // Slow down actions for visibility
       });
 
