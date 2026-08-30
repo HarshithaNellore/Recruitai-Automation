@@ -41,7 +41,7 @@ export class AutomationService {
     try {
       this.logger.log('Launching browser...');
       browser = await chromium.launch({
-        headless: false, // Show the browser so user can see automation
+        headless: process.env.NODE_ENV === 'production' || process.env.RENDER === 'true' || true, // Force headless for server environments
         slowMo: 500,     // Slow down actions for visibility
       });
 
