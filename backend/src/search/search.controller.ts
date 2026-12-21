@@ -72,6 +72,7 @@ export class SearchController {
           criteria: {
             role: criteria.role,
             companies: criteria.companies,
+            location: criteria.location,
             experience: criteria.experienceDisplay,
             minExp: criteria.minExp,
             maxExp: criteria.maxExp,
@@ -142,6 +143,7 @@ export class SearchController {
           criteria: {
             role: criteria.role,
             companies: criteria.companies,
+            location: criteria.location,
             experience: criteria.experienceDisplay,
             minExp: criteria.minExp,
             maxExp: criteria.maxExp,

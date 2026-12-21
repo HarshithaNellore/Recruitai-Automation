@@ -18,6 +18,7 @@ export default function Home() {
   const [progressSteps, setProgressSteps] = useState<ProgressStep[]>([]);
   
   const [autoResult, setAutoResult] = useState<AutonomousResult | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
   
   const [messages, setMessages] = useState<Record<number, string>>({});
   const [messagesFallback, setMessagesFallback] = useState(false);
@@ -32,6 +33,7 @@ export default function Home() {
     setLoading(true);
     setProgressSteps([]);
     setAutoResult(null);
+    setSearchError(null);
     setMessages({});
     setMessagesFallback(false);
     setApprovedIds(new Set());
@@ -41,10 +43,24 @@ export default function Home() {
 
   const handleAutonomous = async (prompt: string) => {
     resetState();
-    const result = await runAutonomous(prompt, (s) => setProgressSteps(prev => [...prev, s]));
-    if (result) {
-      setAutoResult(result);
-      setStep(2);
+    try {
+      let streamError: string | null = null;
+      const result = await runAutonomous(prompt, (s) => {
+        setProgressSteps(prev => [...prev, s]);
+        if (s.error || s.step === -1) {
+          streamError = s.error || 'Search failed. Please try again.';
+          setSearchError(streamError);
+        }
+      });
+      if (result) {
+        setAutoResult(result);
+        setStep(2);
+      } else if (!streamError) {
+        setSearchError('Search failed. Please try again.');
+      }
+    } catch (e) {
+      console.error('Search failed:', e);
+      setSearchError('Search failed. Please try again.');
     }
     setLoading(false);
   };
@@ -139,6 +155,13 @@ export default function Home() {
         
         {loading && progressSteps.length > 0 && (
           <ProgressLoader steps={progressSteps} />
+        )}
+
+        {searchError && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-300 rounded-xl flex items-start gap-3">
+            <span className="text-red-500 text-xl mt-0.5">❌</span>
+            <p className="text-sm font-medium text-red-800">{searchError}</p>
+          </div>
         )}
         
         {step === 2 && autoResult && (

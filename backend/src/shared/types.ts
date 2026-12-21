@@ -7,6 +7,7 @@ export interface SearchCriteria {
   role: string;
   roleFamily: string[];
   companies: string[];
+  location?: string;
   minExp: number;
   maxExp: number;
   skills: string[];
@@ -50,6 +51,7 @@ export interface SearchResult {
   criteria: {
     role: string;
     companies: string[];
+    location?: string;
     experience: string;
     minExp?: number;
     maxExp?: number;
@@ -66,6 +68,7 @@ export interface AutonomousResult {
   criteria: {
     role: string;
     companies: string[];
+    location?: string;
     experience: string;
     skills: string[];
   };

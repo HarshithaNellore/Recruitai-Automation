@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ROLE_FAMILIES, KNOWN_COMPANIES } from '../shared/role-families';
+import { ROLE_FAMILIES } from '../shared/role-families';
 import { SearchCriteria } from '../shared/types';
 import { GroqService } from '../shared/groq.service';
 
@@ -31,12 +31,13 @@ export class PromptParserService {
 {
   "role": "the job title",
   "companies": ["company1", "company2"] (or empty array if 'Any'),
+  "location": "city, state, or country" (or null if not mentioned),
   "minExp": minimum years (integer),
   "maxExp": maximum years (integer, use 99 if open-ended),
   "skills": ["skill1", "skill2"],
   "count": integer (if user asks for a specific number of candidates, otherwise null)
 }
-If a field is not mentioned, use defaults: companies=[], minExp=0, maxExp=99, skills=[].
+If a field is not mentioned, use defaults: companies=[], location=null, minExp=0, maxExp=99, skills=[].
 If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/"Principal", set minExp=8.`;
 
     const text = await this.groqService.chatCompletion({
@@ -51,7 +52,7 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
 
     const parsed = JSON.parse(text);
 
-    this.logger.log(`Groq parsed: role="${parsed.role}" companies=[${parsed.companies?.join(', ')}] exp=${parsed.minExp}-${parsed.maxExp} skills=[${parsed.skills?.join(', ')}]`);
+    this.logger.log(`Groq parsed: role="${parsed.role}" companies=[${parsed.companies?.join(', ')}] location="${parsed.location || ''}" exp=${parsed.minExp}-${parsed.maxExp} skills=[${parsed.skills?.join(', ')}]`);
 
     return this.computeDerivedFields(
       this.toTitleCase(parsed.role || 'Software Engineer'),
@@ -59,7 +60,8 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
       parsed.minExp ?? 0,
       parsed.maxExp ?? 99,
       parsed.skills || [],
-      parsed.count || undefined
+      parsed.count || undefined,
+      parsed.location ? this.toTitleCase(String(parsed.location).trim()) : undefined
     );
   }
 
@@ -69,7 +71,8 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
     minExp: number,
     maxExp: number,
     skills: string[],
-    count?: number
+    count?: number,
+    location?: string
   ): SearchCriteria {
     const roleLower = role.toLowerCase();
     let matchedFamily: string | null = null;
@@ -78,7 +81,7 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
     const sortedFamilies = Object.keys(ROLE_FAMILIES).sort((a, b) => b.length - a.length);
     for (const familyKey of sortedFamilies) {
       for (const synonym of ROLE_FAMILIES[familyKey]) {
-        if (roleLower.includes(synonym)) {
+        if (this.matchesWholePhrase(roleLower, synonym)) {
           matchedFamily = familyKey;
           break;
         }
@@ -116,6 +119,7 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
       role,
       roleFamily,
       companies,
+      ...(location ? { location } : {}),
       minExp,
       maxExp,
       skills,
@@ -128,10 +132,13 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
     const promptLower = prompt.toLowerCase().trim();
 
     // --- 0. Extract Count ---
+    // Only capture a number when it refers to people/candidates or a job title, never time/experience (e.g. "2 years").
     let count: number | undefined = undefined;
-    const countMatch = promptLower.match(/(?:find|get|need|show|hire|search for)?\s*(?:me\s+)?(\d+)\s+/i);
-    if (countMatch && parseInt(countMatch[1]) > 0) {
-      count = parseInt(countMatch[1]);
+    const countMatch = promptLower.match(
+      /(?:^|\b(?:find|get|need|show|hire|search for|recruit)\s+(?:me\s+)?|\bme\s+)(\d+)\s+(?!years?\b|yrs?\b|months?\b|mos?\b)(?:[a-z]+\s+)*(?:candidates?|profiles?|people|folks|talent|engineers?|developers?|devs?|managers?|analysts?|architects?|scientists?|designers?|leads?|specialists?|consultants?|directors?|coordinators?|administrators?|recruiters?|associates?|programmers?)\b/i
+    );
+    if (countMatch && parseInt(countMatch[1], 10) > 0) {
+      count = parseInt(countMatch[1], 10);
     }
 
     // --- 1. Extract Company ---
@@ -140,13 +147,13 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
     // First, try to match everything after "from"/"at" up to a sentence boundary.
     // We specifically avoid matching "for" followed by role-like words (to prevent
     // "looking for AI engineer" from capturing "AI engineer" as a company).
-    // Boundary markers: period, semicolon, "with", "who", "having", end of string.
+    // Boundary markers: period, semicolon, "with", "who", "having", "in", end of string.
     const companyBlockMatch = prompt.match(
-      /\b(?:from|at(?!\s+(?:least|most)))\s+(.+?)(?:\s+(?:with|who|having|and\s+(?:at\s+least|minimum))\b|[.;]|$)/i
+      /\b(?:from|at(?!\s+(?:least|most)))\s+(.+?)(?:\s+(?:with|who|having|in|and\s+(?:at\s+least|minimum))\b|[.;]|$)/i
     );
     // Also try "for" but only if followed by something that looks like a company (not a role)
     const companyForMatch = !companyBlockMatch
-      ? prompt.match(/\bfor\s+([A-Z][A-Za-z0-9]*(?:[\s,&]+(?:and\s+)?[A-Z][A-Za-z0-9]*)*)(?:\s+(?:with|who|having)\b|[.;]|$)/)
+      ? prompt.match(/\bfor\s+([A-Z][A-Za-z0-9]*(?:[\s,&]+(?:and\s+)?[A-Z][A-Za-z0-9]*)*)(?:\s+(?:with|who|having|in)\b|[.;]|$)/)
       : null;
 
     const rawCompanyBlock = companyBlockMatch?.[1] || companyForMatch?.[1] || '';
@@ -158,8 +165,8 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
         .map(s => s.trim())
         .filter(s => s.length > 0);
 
-      // Filter out filler words, role words, and experience phrases
-      const filler = new Set(['any', 'a', 'the', 'an', 'least', 'most', 'all', 'companies', 'company', 'me']);
+      // Filter out filler words, generic non-company nouns, role words, and experience phrases
+      const filler = new Set(['any', 'a', 'the', 'an', 'least', 'most', 'all', 'companies', 'company', 'me', 'startup', 'startups', 'firm', 'firms', 'organization', 'org', 'agency', 'team', 'enterprise', 'mnc']);
       const roleWords = new Set([
         'engineer', 'developer', 'manager', 'analyst', 'architect', 'scientist',
         'designer', 'lead', 'senior', 'junior', 'intern', 'specialist', 'consultant',
@@ -167,7 +174,9 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
       ]);
 
       companies = rawCompanies
+        .map(c => c.replace(/^(?:a|an|the)\s+/i, '').trim())
         .filter(c => {
+          if (!c) return false;
           const lower = c.toLowerCase();
           if (filler.has(lower)) return false;
           // Reject if it looks like a role (all words are role words)
@@ -180,15 +189,16 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
         .map(c => this.toTitleCase(c));
     }
 
-    // Cross-check: also scan for known companies mentioned anywhere in the prompt
-    // that might have been missed by the regex above
-    const knownCompaniesLower = KNOWN_COMPANIES.map(c => c.toLowerCase());
-    for (const known of knownCompaniesLower) {
-      if (promptLower.includes(known)) {
-        const titleCased = this.toTitleCase(known);
-        if (!companies.some(c => c.toLowerCase() === known)) {
-          companies.push(titleCased);
-        }
+    // --- 1b. Extract Location ---
+    let location: string | undefined = undefined;
+    const locationMatch = prompt.match(
+      /(?<!\b(?:experience|experienced|proficient|skilled|expertise)\s)\b(?:based\s+in|located\s+in|in|around|near)\s+([A-Za-z][A-Za-z\s,]*?)(?=\s+(?:with|who|having|from|at|for|and)\b|[.;]|$)/i
+    );
+    if (locationMatch) {
+      const candidateLoc = locationMatch[1].trim().replace(/,+$/, '');
+      const nonLocations = new Set(['the', 'a', 'an', 'any', 'tech', 'software', 'it', 'ai', 'ml']);
+      if (candidateLoc && !nonLocations.has(candidateLoc.toLowerCase())) {
+        location = this.toTitleCase(candidateLoc);
       }
     }
 
@@ -197,7 +207,7 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
     const sortedFamilies = Object.keys(ROLE_FAMILIES).sort((a, b) => b.length - a.length);
     for (const familyKey of sortedFamilies) {
       for (const synonym of ROLE_FAMILIES[familyKey]) {
-        if (promptLower.includes(synonym)) {
+        if (this.matchesWholePhrase(promptLower, synonym)) {
           role = this.toTitleCase(familyKey);
           break;
         }
@@ -206,12 +216,12 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
     }
 
     if (!role) {
-      const roleMatch = prompt.match(/^(?:find|search|looking for|need|hire|get|recruit)?\s*(.+?)(?:\s+(?:at|from|for|with)\s+)/i);
+      const roleMatch = prompt.match(/^(?:find|search|looking for|need|hire|get|recruit)?\s*(?:me\s+)?(?:\d+\s+)?(.+?)(?:\s+(?:at|from|for|with|in)\s+)/i);
       if (roleMatch) {
         role = this.toTitleCase(roleMatch[1].trim());
       } else {
         let cleaned = promptLower.replace(/\d+[\+\-]?\s*(?:years?|yrs?)/g, '');
-        cleaned = cleaned.replace(/\b(?:at|from|for)\s+\w+/g, '');
+        cleaned = cleaned.replace(/\b(?:at|from|for|in)\s+\w+/g, '');
         cleaned = cleaned.replace(/\b(?:find|search|looking for|need|hire|get|recruit)\b/g, '');
         role = this.toTitleCase(cleaned.trim()) || 'Software Engineer';
       }
@@ -261,7 +271,12 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
       skills = rawSkills.split(/[,;&]|\band\b/).map(s => s.trim()).filter(s => s.length > 0);
     }
 
-    return this.computeDerivedFields(role, companies, minExp, maxExp, skills, count);
+    return this.computeDerivedFields(role, companies, minExp, maxExp, skills, count, location);
+  }
+
+  private matchesWholePhrase(text: string, phrase: string): boolean {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![a-z0-9])${escaped}s?(?![a-z0-9])`, 'i').test(text);
   }
 
   private formatExp(minExp: number, maxExp: number): string {

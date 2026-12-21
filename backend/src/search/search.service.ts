@@ -50,9 +50,9 @@ export class SearchService {
 
     // Search each company independently with its own budget
     for (const company of companiesToSearch) {
-      const query = company 
-        ? `${criteria.searchTerm} ${company} site:linkedin.com/in`
-        : `${criteria.searchTerm} site:linkedin.com/in`;
+      const query = [criteria.searchTerm, company, criteria.location, 'site:linkedin.com/in']
+        .filter(Boolean)
+        .join(' ');
         
       this.logger.log(`SerpAPI query: "${query}" (per-company target: ${perCompanyTarget})`);
 

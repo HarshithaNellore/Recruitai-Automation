@@ -26,6 +26,7 @@ export interface Candidate {
 export interface Criteria {
   role: string;
   companies: string[];
+  location?: string;
   experience: string;
   minExp?: number;
   maxExp?: number;
@@ -58,5 +59,6 @@ export interface AutonomousResult {
 export interface ProgressStep {
   step: number;
   msg: string;
+  error?: string;
   result?: SearchResult | AutonomousResult;
 }

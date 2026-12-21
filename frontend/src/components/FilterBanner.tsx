@@ -23,6 +23,12 @@ export default function FilterBanner({ criteria }: { criteria: Criteria }) {
             </>
           )}
           
+          {criteria.location && (
+            <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-800 border border-blue-200 shadow-sm">
+              <span className="mr-1.5">📍</span>Location: <span className="ml-1 font-bold">{criteria.location}</span>
+            </span>
+          )}
+
           <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-800 border border-blue-200 shadow-sm">
             <span className="mr-1.5">📅</span>Experience: <span className="ml-1 font-bold">{criteria.experience}</span>
           </span>
