@@ -22,7 +22,7 @@ const candidate: RawCandidate = {
   linkedinUrl: 'https://www.linkedin.com/in/alice-smith',
   location: 'Hyderabad',
   snippet: 'Backend Developer at Amazon · 2021 - Present. 6 years experience in Python.',
-  skills: ['Python'],
+  skills: ['Python', 'Docker'],
 };
 
 describe('LlmScorerService', () => {
@@ -40,6 +40,56 @@ describe('LlmScorerService', () => {
     );
   });
 
+  describe('item 1: per-skill assessment', () => {
+    const multiSkillCriteria: SearchCriteria = {
+      ...criteria,
+      skills: ['python', 'aws'],
+    };
+
+    it('marks skills as "met" and label as "match" only when all required skills are met with valid quotes', async () => {
+      const multiSkillCandidate: RawCandidate = {
+        ...candidate,
+        snippet: 'Backend Developer at Amazon · 2021 - Present. 6 years experience in Python and AWS.',
+      };
+
+      mockGroq.chatCompletion.mockResolvedValueOnce(
+        JSON.stringify({
+          is_person_profile: true,
+          role: { status: 'met', quote: 'Backend Developer' },
+          company_current: { status: 'met', quote: 'Amazon · 2021 - Present' },
+          experience: { status: 'met', quote: '6 years experience' },
+          skills: [
+            { skill: 'python', status: 'met', quote: 'Python' },
+            { skill: 'aws', status: 'met', quote: 'AWS' },
+          ],
+        }),
+      );
+
+      const res = await scorer.scoreCandidate(multiSkillCandidate, multiSkillCriteria);
+      expect(res.criteriaResults.skills.status).toBe('met');
+      expect(res.label).toBe('match');
+    });
+
+    it('returns "partial" when one required skill is met and another is not_met', async () => {
+      mockGroq.chatCompletion.mockResolvedValueOnce(
+        JSON.stringify({
+          is_person_profile: true,
+          role: { status: 'met', quote: 'Backend Developer' },
+          company_current: { status: 'met', quote: 'Amazon · 2021 - Present' },
+          experience: { status: 'met', quote: '6 years experience' },
+          skills: [
+            { skill: 'python', status: 'met', quote: 'Python' },
+            { skill: 'aws', status: 'not_met', quote: 'Backend Developer at Amazon' },
+          ],
+        }),
+      );
+
+      const res = await scorer.scoreCandidate(candidate, multiSkillCriteria);
+      expect(res.criteriaResults.skills.status).toBe('not_met');
+      expect(res.label).toBe('partial');
+    });
+  });
+
   describe('item 2: code sets the label deterministically', () => {
     it('returns "match" when is_person_profile is true and all 4 criteria are met with valid quotes', async () => {
       mockGroq.chatCompletion.mockResolvedValueOnce(
@@ -48,7 +98,7 @@ describe('LlmScorerService', () => {
           role: { status: 'met', quote: 'Backend Developer' },
           company_current: { status: 'met', quote: 'Amazon · 2021 - Present' },
           experience: { status: 'met', quote: '6 years experience' },
-          skills: { status: 'met', quote: 'Python' },
+          skills: [{ skill: 'python', status: 'met', quote: 'Python' }],
         }),
       );
 
@@ -64,7 +114,7 @@ describe('LlmScorerService', () => {
           role: { status: 'met', quote: 'Backend Developer' },
           company_current: { status: 'met', quote: 'Amazon' },
           experience: { status: 'met', quote: '6 years experience' },
-          skills: { status: 'met', quote: 'Python' },
+          skills: [{ skill: 'python', status: 'met', quote: 'Python' }],
         }),
       );
 
@@ -80,7 +130,7 @@ describe('LlmScorerService', () => {
           role: { status: 'not_met', quote: 'Backend Developer' },
           company_current: { status: 'met', quote: 'Amazon' },
           experience: { status: 'met', quote: '6 years experience' },
-          skills: { status: 'met', quote: 'Python' },
+          skills: [{ skill: 'python', status: 'met', quote: 'Python' }],
         }),
       );
 
@@ -96,7 +146,7 @@ describe('LlmScorerService', () => {
           role: { status: 'met', quote: 'Backend Developer' },
           company_current: { status: 'not_met', quote: 'Amazon' },
           experience: { status: 'met', quote: '6 years experience' },
-          skills: { status: 'met', quote: 'Python' },
+          skills: [{ skill: 'python', status: 'met', quote: 'Python' }],
         }),
       );
 
@@ -106,15 +156,29 @@ describe('LlmScorerService', () => {
     });
   });
 
-  describe('item 3: quote verification', () => {
-    it('treats an item as unknown when its quote is not found in the candidate text', async () => {
+  describe('item 3: non-/in/ URL guard', () => {
+    it('rejects in code without calling Groq when linkedinUrl does not contain /in/', async () => {
+      const companyPage: RawCandidate = {
+        ...candidate,
+        linkedinUrl: 'https://www.linkedin.com/company/amazon',
+      };
+
+      const res = await scorer.scoreCandidate(companyPage, criteria);
+      expect(res.label).toBe('reject');
+      expect(res.usedFallback).toBe(false);
+      expect(mockGroq.chatCompletion).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('item 4: quote verification against title and snippet only', () => {
+    it('treats an item as unknown when its quote is not found in title or snippet', async () => {
       mockGroq.chatCompletion.mockResolvedValueOnce(
         JSON.stringify({
           is_person_profile: true,
           role: { status: 'met', quote: 'Backend Developer' },
           company_current: { status: 'met', quote: 'Amazon · 2021 - Present' },
-          experience: { status: 'met', quote: '12 years experience' }, // fabricated quote
-          skills: { status: 'met', quote: 'Python' },
+          experience: { status: 'met', quote: '12 years experience' },
+          skills: [{ skill: 'python', status: 'met', quote: 'Python' }],
         }),
       );
 
@@ -122,6 +186,27 @@ describe('LlmScorerService', () => {
       expect(res.usedFallback).toBe(false);
       expect(res.criteriaResults.experience.status).toBe('unknown');
       expect(res.criteriaResults.experience.quote).toBe('');
+      expect(res.label).toBe('partial');
+    });
+
+    it('treats a skill quote as unknown if it only appears in candidate.skills and not in title or snippet', async () => {
+      const dockerCriteria: SearchCriteria = {
+        ...criteria,
+        skills: ['docker'],
+      };
+
+      mockGroq.chatCompletion.mockResolvedValueOnce(
+        JSON.stringify({
+          is_person_profile: true,
+          role: { status: 'met', quote: 'Backend Developer' },
+          company_current: { status: 'met', quote: 'Amazon · 2021 - Present' },
+          experience: { status: 'met', quote: '6 years experience' },
+          skills: [{ skill: 'docker', status: 'met', quote: 'Docker' }],
+        }),
+      );
+
+      const res = await scorer.scoreCandidate(candidate, dockerCriteria);
+      expect(res.criteriaResults.skills.status).toBe('unknown');
       expect(res.label).toBe('partial');
     });
   });

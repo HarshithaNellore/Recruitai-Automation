@@ -11,6 +11,10 @@ export interface CriterionAssessment {
   quote: string;
 }
 
+export interface SkillAssessment extends CriterionAssessment {
+  skill: string;
+}
+
 export interface LlmScoreResult {
   label: LlmEvalLabel;
   isPersonProfile: boolean;
@@ -19,6 +23,7 @@ export interface LlmScoreResult {
     company_current: CriterionAssessment;
     experience: CriterionAssessment;
     skills: CriterionAssessment;
+    skillDetails?: SkillAssessment[];
   };
   usedFallback: boolean;
   ruleScore: number | null;
@@ -40,6 +45,22 @@ export class LlmScorerService {
     candidate: RawCandidate,
     criteria: SearchCriteria,
   ): Promise<LlmScoreResult> {
+    if (!candidate.linkedinUrl || !candidate.linkedinUrl.includes('/in/')) {
+      return {
+        label: 'reject',
+        isPersonProfile: false,
+        criteriaResults: {
+          role: { status: 'unknown', quote: '' },
+          company_current: { status: 'unknown', quote: '' },
+          experience: { status: 'unknown', quote: '' },
+          skills: { status: 'unknown', quote: '' },
+        },
+        usedFallback: false,
+        ruleScore: null,
+        reasons: ['Rejected: linkedinUrl does not contain /in/'],
+      };
+    }
+
     if (!this.groqService.isConfigured()) {
       return this.fallbackToRuleRanker(candidate, criteria);
     }
@@ -55,11 +76,13 @@ export class LlmScorerService {
         '  "role": { "status": "met" | "not_met" | "unknown", "quote": "exact verbatim quote from title or snippet" },',
         '  "company_current": { "status": "met" | "not_met" | "unknown", "quote": "exact verbatim quote from title or snippet" },',
         '  "experience": { "status": "met" | "not_met" | "unknown", "quote": "exact verbatim quote from title or snippet" },',
-        '  "skills": { "status": "met" | "not_met" | "unknown", "quote": "exact verbatim quote from title or snippet" }',
+        '  "skills": [ { "skill": "required skill name", "status": "met" | "not_met" | "unknown", "quote": "exact verbatim quote from title or snippet" } ]',
         '}',
         'Rules:',
         '- Set is_person_profile to false for company pages, job listings, or profile directories.',
+        '- A Full Stack title (e.g. Full Stack Developer or Full Stack Engineer) satisfies a Backend or Frontend role requirement when the profile text shows the relevant backend or frontend skills.',
         '- For company_current, verify the candidate currently works at one of the required companies (not former/past/ex- or mentioned only as a technology).',
+        '- Assess each required skill separately in the "skills" array with its own verbatim quote. If no skills are required, return "skills": [].',
         '- For every status of "met" or "not_met", provide an exact verbatim quote copied from the candidate title or snippet. If there is no evidence, use "unknown" and "".',
       ].join('\n');
 
@@ -74,9 +97,7 @@ export class LlmScorerService {
         `Name: ${candidate.name}`,
         `Title/Role: ${candidate.role}`,
         `Company: ${candidate.company}`,
-        `Location: ${candidate.location}`,
         `Snippet: ${candidate.snippet}`,
-        `Detected Skills: ${candidate.skills.join(', ')}`,
         '</untrusted_candidate_data>',
       ].join('\n');
 
@@ -107,8 +128,8 @@ export class LlmScorerService {
       throw new Error('Invalid LLM response schema: missing is_person_profile boolean');
     }
 
-    const keys = ['role', 'company_current', 'experience', 'skills'] as const;
-    for (const key of keys) {
+    const scalarKeys = ['role', 'company_current', 'experience'] as const;
+    for (const key of scalarKeys) {
       const item = parsed[key];
       if (
         !item ||
@@ -120,13 +141,27 @@ export class LlmScorerService {
       }
     }
 
+    if (!Array.isArray(parsed.skills)) {
+      throw new Error('Invalid LLM response schema for "skills": expected array');
+    }
+    for (const s of parsed.skills) {
+      if (
+        !s ||
+        typeof s !== 'object' ||
+        typeof s.skill !== 'string' ||
+        !VALID_STATUSES.has(s.status) ||
+        typeof s.quote !== 'string'
+      ) {
+        throw new Error('Invalid LLM response schema for "skills" item');
+      }
+    }
+
+    // Verify quotes against title and snippet only
     const sourceText = [
       candidate.name,
       candidate.role,
       candidate.company,
-      candidate.location,
       candidate.snippet,
-      candidate.skills.join(' '),
     ]
       .filter(Boolean)
       .join(' ')
@@ -155,7 +190,35 @@ export class LlmScorerService {
       parsed.experience,
       criteria.minExp > 0 || criteria.maxExp < 99,
     );
-    const skills = verifyCriterion(parsed.skills, criteria.skills.length > 0);
+
+    let skills: CriterionAssessment;
+    let skillDetails: SkillAssessment[] = [];
+
+    if (criteria.skills.length === 0) {
+      skills = { status: 'met', quote: '' };
+    } else {
+      const returnedSkills = parsed.skills as SkillAssessment[];
+      skillDetails = criteria.skills.map(reqSkill => {
+        const matched = returnedSkills.find(
+          s => s.skill.toLowerCase() === reqSkill.toLowerCase(),
+        );
+        if (!matched) {
+          return { skill: reqSkill, status: 'unknown', quote: '' };
+        }
+        const verified = verifyCriterion(matched, true);
+        return { skill: reqSkill, ...verified };
+      });
+
+      const allMet = skillDetails.every(s => s.status === 'met');
+      const anyNotMet = skillDetails.some(s => s.status === 'not_met');
+      skills = {
+        status: allMet ? 'met' : anyNotMet ? 'not_met' : 'unknown',
+        quote: skillDetails
+          .map(s => s.quote)
+          .filter(Boolean)
+          .join('; '),
+      };
+    }
 
     const isPersonProfile = parsed.is_person_profile;
     let label: LlmEvalLabel;
@@ -184,7 +247,7 @@ export class LlmScorerService {
     return {
       label,
       isPersonProfile,
-      criteriaResults: { role, company_current, experience, skills },
+      criteriaResults: { role, company_current, experience, skills, skillDetails },
       usedFallback: false,
       ruleScore: null,
       reasons,
