@@ -96,9 +96,41 @@ export class CandidateRankerService {
     return [0, `✗ Role: ${candidateRole} (no match)`];
   }
 
-  private scoreCompany(candidateCompany: string, candidateRole: string, snippet: string, criteria: SearchCriteria): [number, string] {
+  private matchesWholeSkill(text: string, skill: string): boolean {
+    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(text);
+  }
+
+  private mayHaveLeftCompany(candidateRole: string, snippet: string, companyLower: string): boolean {
+    const text = `${candidateRole || ''} ${snippet || ''}`;
+    const escaped = companyLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const segments = text.split(/[·|;\n]+/);
+
+    const endDatePattern = /\b(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:[a-z]{3,9}\s+)?(?:19|20)\d{2}\b/i;
+    const presentPattern = /\b(?:present|current|now)\b/i;
+    const companyPattern = new RegExp(`\\b${escaped}\\b`, 'i');
+
+    for (const seg of segments) {
+      if (companyPattern.test(seg) && endDatePattern.test(seg) && !presentPattern.test(seg)) {
+        return true;
+      }
+    }
+
+    const windowRegex = new RegExp(
+      `\\b${escaped}\\b[^.]{0,80}?\\b(?:19|20)\\d{2}\\s*(?:[-–—]|to)\\s*(?:[a-z]{3,9}\\s+)?(?:19|20)\\d{2}\\b`,
+      'i',
+    );
+    const match = text.match(windowRegex);
+    if (match && !presentPattern.test(match[0])) {
+      return true;
+    }
+
+    return false;
+  }
+
+  private scoreCompany(candidateCompany: string, candidateRole: string, snippet: string, criteria: SearchCriteria): [number, string, boolean] {
     const requiredCompanies = criteria.companies;
-    if (!requiredCompanies || requiredCompanies.length === 0) return [25, '✓ Company: Any (no restriction)'];
+    if (!requiredCompanies || requiredCompanies.length === 0) return [25, '✓ Company: Any (no restriction)', false];
     
     for (const reqCompany of requiredCompanies) {
       const reqLower = reqCompany.toLowerCase();
@@ -107,25 +139,32 @@ export class CandidateRankerService {
         continue;
       }
 
+      if (this.mayHaveLeftCompany(candidateRole, snippet, reqLower)) {
+        return [12, `△ Company: ${reqCompany} (May have left)`, true];
+      }
+
       if (candidateCompany && candidateCompany.toLowerCase() !== 'unknown' && candidateCompany.toLowerCase().includes(reqLower)) {
-        return [25, `✓ Company: ${candidateCompany}`];
+        return [25, `✓ Company: ${candidateCompany}`, false];
       }
       
       if ((candidateRole || '').toLowerCase().includes(reqLower)) {
-        return [25, `✓ Company (in title): ${reqCompany}`];
+        return [25, `✓ Company (in title): ${reqCompany}`, false];
       }
     }
     
-    return [0, `✗ Company: Not found (required: ${requiredCompanies.join(' OR ')})`];
+    return [0, `✗ Company: Not found (required: ${requiredCompanies.join(' OR ')})`, false];
   }
 
-  private scoreExperience(candidateExpText: string, snippet: string, criteria: SearchCriteria): [number, string] {
+  private scoreExperience(candidateExpText: string, snippet: string, criteria: SearchCriteria): [number, string, boolean] {
     const { minExp, maxExp } = criteria;
     let foundExp: number | null = null;
     const allText = `${candidateExpText || ''} ${snippet || ''}`.toLowerCase();
     
-    const expMatches = allText.match(/(\d+)\+?\s*(?:years?|yrs?)\s*(?:of)?\s*(?:experience|exp)?/g);
-    if (expMatches) {
+    const expMatches = [
+      ...(allText.match(/(\d+)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:experience|exp)\b/g) || []),
+      ...(allText.match(/experience\s*[:\-]?\s*(\d+)\+?\s*(?:years?|yrs?)\b/g) || []),
+    ];
+    if (expMatches.length > 0) {
       const numbers = expMatches.map(m => {
         const match = m.match(/(\d+)/);
         return match ? parseInt(match[1], 10) : 0;
@@ -133,35 +172,26 @@ export class CandidateRankerService {
       foundExp = Math.max(...numbers);
     }
 
-    let seniorityExp: number | null = null;
-    if (['principal', 'distinguished', 'fellow', 'vp '].some(kw => allText.includes(kw))) seniorityExp = 15;
-    else if (['staff', 'director'].some(kw => allText.includes(kw))) seniorityExp = 12;
-    else if (['lead', 'head '].some(kw => allText.includes(kw))) seniorityExp = 10;
-    else if (['senior', 'sr.', 'sr '].some(kw => allText.includes(kw))) seniorityExp = 7;
-    else if (['junior', 'jr.', 'jr ', 'intern', 'fresher', 'trainee', 'entry'].some(kw => allText.includes(kw))) seniorityExp = 1;
-
-    const estimatedExp = foundExp ?? seniorityExp;
-
-    if (estimatedExp !== null) {
-      if (minExp <= estimatedExp && estimatedExp <= maxExp) return [15, `✓ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
-      if (estimatedExp >= minExp && maxExp === 99) return [15, `✓ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
-      if (Math.abs(estimatedExp - minExp) <= 2) return [8, `△ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
-      return [3, `✗ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
+    if (foundExp !== null) {
+      if (minExp <= foundExp && foundExp <= maxExp) return [15, `✓ Experience: ~${foundExp} years (required: ${criteria.experienceDisplay})`, false];
+      if (foundExp >= minExp && maxExp === 99) return [15, `✓ Experience: ~${foundExp} years (required: ${criteria.experienceDisplay})`, false];
+      if (Math.abs(foundExp - minExp) <= 2) return [8, `△ Experience: ~${foundExp} years (required: ${criteria.experienceDisplay})`, true];
+      return [3, `✗ Experience: ~${foundExp} years (required: ${criteria.experienceDisplay})`, true];
     }
 
-    return [7, `△ Experience: Unknown (required: ${criteria.experienceDisplay})`];
+    return [7, `△ Experience: Unknown (required: ${criteria.experienceDisplay})`, false];
   }
 
   private scoreSkills(snippet: string, criteria: SearchCriteria): [number, string] {
     const requiredSkills = criteria.skills || [];
     if (requiredSkills.length === 0) return [15, '✓ Skills: No specific skills required'];
     
-    const text = (snippet || '').toLowerCase();
+    const text = snippet || '';
     const found: string[] = [];
     const missing: string[] = [];
     
     for (const skill of requiredSkills) {
-      if (text.includes(skill.toLowerCase())) found.push(skill);
+      if (this.matchesWholeSkill(text, skill)) found.push(skill);
       else missing.push(skill);
     }
 
@@ -219,16 +249,17 @@ export class CandidateRankerService {
 
     // --- PHASE 2: WEIGHTED SCORING ---
     const ranked: RankedCandidate[] = [];
+    const rankTiers = new Map<RankedCandidate, number>();
     for (const c of filtered) {
       const matchReasons: string[] = [];
       
       const [roleScore, roleReason] = this.scoreRole(c.role, criteria);
       matchReasons.push(roleReason);
       
-      const [companyScore, companyReason] = this.scoreCompany(c.company, c.role, c.snippet, criteria);
+      const [companyScore, companyReason, mayHaveLeft] = this.scoreCompany(c.company, c.role, c.snippet, criteria);
       matchReasons.push(companyReason);
       
-      const [expScore, expReason] = this.scoreExperience(c.role, c.snippet, criteria);
+      const [expScore, expReason, expFailed] = this.scoreExperience(c.role, c.snippet, criteria);
       matchReasons.push(expReason);
       
       const [skillsScore, skillsReason] = this.scoreSkills(c.snippet, criteria);
@@ -241,7 +272,7 @@ export class CandidateRankerService {
       total = Math.min(total, 95);
       
       if (total >= 50) {
-        ranked.push({
+        const rankedCandidate: RankedCandidate = {
           ...c,
           matchScore: total,
           confidence: this.getConfidenceLabel(total),
@@ -253,12 +284,18 @@ export class CandidateRankerService {
             skills: skillsScore,
             seniority: seniorityScore,
           },
-        });
+        };
+        rankTiers.set(rankedCandidate, (expFailed ? 2 : 0) + (mayHaveLeft ? 1 : 0));
+        ranked.push(rankedCandidate);
       }
     }
 
-    // Initial sort by score
-    ranked.sort((a, b) => b.matchScore - a.matchScore);
+    // Initial sort by tier (met/unknown & current first, may-have-left next, exp-failed last), then score
+    ranked.sort((a, b) => {
+      const tierDiff = (rankTiers.get(a) ?? 0) - (rankTiers.get(b) ?? 0);
+      if (tierDiff !== 0) return tierDiff;
+      return b.matchScore - a.matchScore;
+    });
 
     // If multiple companies were requested, round-robin them to ensure balanced representation
     if (criteria.companies && criteria.companies.length > 1) {

@@ -19,7 +19,11 @@ export class PromptParserService {
         const result = await this.callGroq(prompt);
         if (result) return { ...result, usedFallback: false };
       } catch (err: any) {
-        this.logger.warn(`Groq failed: ${err.message || err}. Falling back to regex.`);
+        const msg = err?.message || String(err);
+        if (/\b(401|403|429)\b/.test(msg) || /invalid_api_key|invalid api key|rate_limit|quota/i.test(msg)) {
+          throw err;
+        }
+        this.logger.warn(`Groq failed: ${msg}. Falling back to regex.`);
       }
     }
 

@@ -88,10 +88,10 @@ export class SearchController {
         },
       });
       res.end();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Search error:', err);
       try {
-        send({ step: -1, msg: 'Error', error: 'Search failed. Please try again.' });
+        send({ step: -1, msg: 'Error', error: err?.message || 'Search failed. Please try again.' });
       } catch (_) { /* response may already be closed */ }
       res.end();
     }
@@ -159,10 +159,10 @@ export class SearchController {
         },
       });
       res.end();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Autonomous error:', err);
       try {
-        send({ step: -1, msg: 'Error', error: 'Search failed. Please try again.' });
+        send({ step: -1, msg: 'Error', error: err?.message || 'Search failed. Please try again.' });
       } catch (_) { /* response may already be closed */ }
       res.end();
     }

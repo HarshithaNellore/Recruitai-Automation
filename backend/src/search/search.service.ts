@@ -17,15 +17,18 @@ export class SearchService {
     }
   }
 
+  private matchesWholeSkill(text: string, skill: string): boolean {
+    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(text);
+  }
+
   async fetchLinkedInCandidates(criteria: SearchCriteria): Promise<RawCandidate[]> {
     if (this.serpApiKey) {
-      try {
-        const candidates = await this.searchViaSerpApi(criteria);
-        if (candidates.length > 0) return candidates;
+      const candidates = await this.searchViaSerpApi(criteria);
+      if (candidates.length === 0) {
         this.logger.warn('SerpAPI returned 0 results.');
-      } catch (err: any) {
-        this.logger.error(`SerpAPI error: ${err.message}`);
       }
+      return candidates;
     }
 
     return [];
@@ -76,10 +79,15 @@ export class SearchService {
         try {
           const res = await fetch(url.toString());
           if (!res.ok) {
-            this.logger.error(`SerpAPI error (page ${page}): ${await res.text()}`);
-            break;
+            const errText = await res.text();
+            this.logger.error(`SerpAPI error (page ${page}, status ${res.status}): ${errText}`);
+            throw new Error(`SerpAPI error (${res.status}): ${errText}`);
           }
           const data = await res.json();
+          if (data.error) {
+            this.logger.error(`SerpAPI API error: ${data.error}`);
+            throw new Error(`SerpAPI error: ${data.error}`);
+          }
           const results = data.organic_results || [];
 
           if (results.length === 0) {
@@ -105,9 +113,8 @@ export class SearchService {
             currentCompany = currentCompany.split('|')[0].trim();
 
             const skillsFound: string[] = [];
-            const snippetLower = snippet.toLowerCase();
             for (const skill of COMMON_SKILLS) {
-              if (snippetLower.includes(skill.toLowerCase())) {
+              if (this.matchesWholeSkill(snippet, skill)) {
                 skillsFound.push(skill.charAt(0).toUpperCase() + skill.slice(1));
               }
             }
@@ -138,7 +145,7 @@ export class SearchService {
           }
         } catch (err: any) {
           this.logger.error(`SerpAPI fetch error: ${err.message}`);
-          break;
+          throw err;
         }
       }
     }
