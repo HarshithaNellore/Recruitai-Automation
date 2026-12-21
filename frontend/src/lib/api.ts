@@ -2,21 +2,6 @@ import { Candidate, SearchResult, ProgressStep, AutonomousResult } from '../type
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000/api';
 
-export async function fetchStatus(): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/status`);
-    const data = await res.json();
-    return !!data.linkedin_connected;
-  } catch (err) {
-    console.error('Status check failed', err);
-    return false;
-  }
-}
-
-export function getLinkedinAuthUrl(): string {
-  return `${API_BASE}/linkedin/auth`;
-}
-
 async function readNdjsonStream(
   url: string,
   body: any,
@@ -119,56 +104,6 @@ export async function generateMessagesViaLLM(
     messages: data.messages || [],
     usedFallback: Boolean(data.usedFallback),
   };
-}
-
-export interface AutomationProgress {
-  status: 'starting' | 'progress' | 'complete' | 'error';
-  message?: string;
-  result?: {
-    name: string;
-    linkedinUrl: string;
-    status: 'sent' | 'failed' | 'skipped';
-    error?: string;
-  };
-  summary?: {
-    sent: number;
-    failed: number;
-    total: number;
-  };
-}
-
-export async function runLinkedInAutomation(
-  candidates: { name: string; linkedinUrl: string; message: string }[],
-  onProgress: (update: AutomationProgress) => void,
-): Promise<void> {
-  const res = await fetch(`${API_BASE}/automate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ candidates }),
-  });
-
-  if (!res.body) throw new Error('No readable stream');
-
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder('utf-8');
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    const chunk = decoder.decode(value, { stream: true });
-    const lines = chunk.split('\n');
-
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const parsed = JSON.parse(line) as AutomationProgress;
-        onProgress(parsed);
-      } catch (e) {
-        console.error('Error parsing automation update', e);
-      }
-    }
-  }
 }
 
 

@@ -3,7 +3,6 @@ import { Controller, Get } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { resolve } from 'path';
 import { SearchModule } from './search/search.module';
-import { LinkedinModule } from './linkedin/linkedin.module';
 import { AutomationModule } from './automation/automation.module';
 import { SharedModule } from './shared/shared.module';
 
@@ -19,10 +18,6 @@ export class AppController {
         'POST /api/search',
         'POST /api/autonomous',
         'POST /api/generate-messages',
-        'POST /api/automate',
-        'GET  /api/status',
-        'GET  /api/linkedin/auth',
-        'GET  /api/linkedin/callback',
       ],
     };
   }
@@ -36,7 +31,6 @@ export class AppController {
     }),
     SharedModule,
     SearchModule,
-    LinkedinModule,
     AutomationModule,
   ],
   controllers: [AppController],

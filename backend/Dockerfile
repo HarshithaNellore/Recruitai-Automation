@@ -1,23 +1,24 @@
-# Use the official Microsoft Playwright image (includes all necessary browser dependencies)
-FROM mcr.microsoft.com/playwright:v1.42.0-jammy
+FROM node:22-slim AS builder
 
-# Set working directory
 WORKDIR /app
 
-# Copy package files
 COPY package*.json ./
+RUN npm ci
 
-# Install dependencies
-RUN npm install
-
-# Copy the rest of the application
 COPY . .
-
-# Build the NestJS application
 RUN npm run build
 
-# Expose the port (Render/Railway injects PORT automatically)
+FROM node:22-slim
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+COPY --from=builder /app/dist ./dist
+
 EXPOSE 5000
 
-# Start the application in production mode
-CMD ["npm", "run", "start:prod"]
+CMD ["node", "dist/main"]

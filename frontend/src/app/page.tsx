@@ -7,10 +7,9 @@ import ProgressLoader from '@/components/ProgressLoader';
 import FilterBanner from '@/components/FilterBanner';
 import CandidateList from '@/components/CandidateList';
 import MessagePreview from '@/components/MessagePreview';
-import CampaignStatus from '@/components/CampaignStatus';
 import Toast from '@/components/Toast';
 import { ProgressStep, AutonomousResult, SearchResult, Candidate } from '@/types';
-import { runAutonomous, generateMessagesViaLLM, runLinkedInAutomation, AutomationProgress } from '@/lib/api';
+import { runAutonomous, generateMessagesViaLLM } from '@/lib/api';
 
 export default function Home() {
   const [step, setStep] = useState(1);
@@ -23,8 +22,6 @@ export default function Home() {
   const [messages, setMessages] = useState<Record<number, string>>({});
   const [messagesFallback, setMessagesFallback] = useState(false);
   const [approvedIds, setApprovedIds] = useState<Set<number>>(new Set());
-  const [campaignQueued, setCampaignQueued] = useState(false);
-  const [automationResults, setAutomationResults] = useState<any[]>([]);
   
   const [toast, setToast] = useState({ show: false, message: '' });
 
@@ -37,8 +34,6 @@ export default function Home() {
     setMessages({});
     setMessagesFallback(false);
     setApprovedIds(new Set());
-    setCampaignQueued(false);
-    setAutomationResults([]);
   };
 
   const handleAutonomous = async (prompt: string) => {
@@ -111,34 +106,6 @@ export default function Home() {
     }
   };
 
-  const handleLaunchCampaign = async () => {
-    if (!autoResult || approvedIds.size === 0) return;
-    setLoading(true);
-    
-    const candidatesForAutomation = autoResult.candidates
-      .filter(c => approvedIds.has(c.id))
-      .map(c => ({
-        name: c.name,
-        linkedinUrl: c.linkedinUrl,
-        message: messages[c.id] || '',
-      }));
-
-    try {
-      await runLinkedInAutomation(candidatesForAutomation, (update: AutomationProgress) => {
-        if (update.result) {
-          setAutomationResults(prev => [...prev, update.result]);
-        }
-        if (update.status === 'complete') {
-          setCampaignQueued(true);
-        }
-      });
-    } catch (e) {
-      console.error('Automation failed:', e);
-      showToast('Automation failed. Check your LinkedIn credentials in .env');
-    }
-    setLoading(false);
-  };
-
   return (
     <div className="min-h-screen premium-bg text-gray-900 font-sans selection:bg-indigo-100 pb-20">
       <Header />
@@ -189,87 +156,33 @@ export default function Home() {
         
         {step === 3 && (
           <div className="animate-fade-in">
-            {campaignQueued ? (
-              <div className="bg-white border border-gray-200 p-6 rounded-xl shadow-sm">
-                <div className="text-center mb-6">
-                  <div className="text-4xl mb-2">🚀</div>
-                  <h2 className="text-xl font-bold text-gray-900">LinkedIn Automation Complete</h2>
-                  <p className="text-sm text-gray-500 mt-1">
-                    {automationResults.filter((r: any) => r.status === 'sent').length} sent, {automationResults.filter((r: any) => r.status === 'failed').length} failed out of {automationResults.length} candidates
+            <div>
+              <h2 className="text-lg font-bold text-gray-900 mb-4">Review & Send Outreach</h2>
+              {messagesFallback && (
+                <div className="mb-4 p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-3">
+                  <span className="text-amber-500 text-xl mt-0.5">⚠️</span>
+                  <p className="text-sm font-medium text-amber-800">
+                    AI message generation was unavailable for one or more candidates; fallback template messages were used instead.
                   </p>
                 </div>
-                {automationResults.map((r: any, i: number) => (
-                  <div key={i} className={`flex items-center justify-between p-3 rounded-lg mb-2 ${r.status === 'sent' ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'}`}>
-                    <span className="font-medium text-gray-900">{r.name}</span>
-                    <span className={`text-sm font-semibold ${r.status === 'sent' ? 'text-green-600' : 'text-red-600'}`}>
-                      {r.status === 'sent' ? '✅ Sent' : `❌ ${r.error || 'Failed'}`}
-                    </span>
-                  </div>
-                ))}
-                <button
-                  onClick={() => { resetState(); setLoading(false); }}
-                  className="mt-4 w-full bg-gray-900 text-white px-6 py-3 rounded-lg hover:bg-black transition font-semibold"
-                >
-                  Start New Search
-                </button>
-              </div>
-            ) : (
-              <div>
-                <h2 className="text-lg font-bold text-gray-900 mb-4">Review & Send Outreach</h2>
-                {messagesFallback && (
-                  <div className="mb-4 p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-3">
-                    <span className="text-amber-500 text-xl mt-0.5">⚠️</span>
-                    <p className="text-sm font-medium text-amber-800">
-                      AI message generation was unavailable for one or more candidates; fallback template messages were used instead.
-                    </p>
-                  </div>
-                )}
-                {autoResult?.candidates.map(c => (
-                  <MessagePreview 
-                    key={c.id}
-                    candidate={c}
-                    message={messages[c.id]}
-                    isApproved={approvedIds.has(c.id)}
-                    onMessageChange={(msg) => setMessages(prev => ({ ...prev, [c.id]: msg }))}
-                    onToggleApprove={(appr) => {
-                      const next = new Set(approvedIds);
-                      if (appr) next.add(c.id);
-                      else next.delete(c.id);
-                      setApprovedIds(next);
-                    }}
-                    onCopyAndOpen={() => handleCopyAndOpen(c.linkedinUrl, messages[c.id])}
-                  />
-                ))}
-                
-                {automationResults.length > 0 && (
-                  <div className="mb-4 bg-blue-50 border border-blue-200 p-4 rounded-xl">
-                    <h3 className="font-semibold text-blue-900 mb-2">Automation Progress</h3>
-                    {automationResults.map((r: any, i: number) => (
-                      <div key={i} className="flex items-center justify-between py-1">
-                        <span className="text-sm text-gray-700">{r.name}</span>
-                        <span className={`text-xs font-semibold ${r.status === 'sent' ? 'text-green-600' : 'text-red-600'}`}>
-                          {r.status === 'sent' ? '✅ Sent' : '❌ Failed'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="bg-white border border-gray-200 p-6 rounded-xl shadow-sm text-center">
-                  <h3 className="font-bold text-gray-900 mb-2">🤖 Automate via LinkedIn</h3>
-                  <p className="text-sm text-gray-500 mb-4">
-                    Opens a real browser, logs into your LinkedIn, and sends messages to each selected candidate automatically.
-                  </p>
-                  <button 
-                    onClick={handleLaunchCampaign}
-                    disabled={loading || approvedIds.size === 0}
-                    className="bg-gray-900 text-white px-8 py-3 rounded-lg hover:bg-black transition font-semibold w-full sm:w-auto shadow-sm disabled:opacity-50"
-                  >
-                    {loading ? 'Sending...' : `Launch LinkedIn Automation (${approvedIds.size} candidates)`}
-                  </button>
-                </div>
-              </div>
-            )}
+              )}
+              {autoResult?.candidates.map(c => (
+                <MessagePreview 
+                  key={c.id}
+                  candidate={c}
+                  message={messages[c.id]}
+                  isApproved={approvedIds.has(c.id)}
+                  onMessageChange={(msg) => setMessages(prev => ({ ...prev, [c.id]: msg }))}
+                  onToggleApprove={(appr) => {
+                    const next = new Set(approvedIds);
+                    if (appr) next.add(c.id);
+                    else next.delete(c.id);
+                    setApprovedIds(next);
+                  }}
+                  onCopyAndOpen={() => handleCopyAndOpen(c.linkedinUrl, messages[c.id])}
+                />
+              ))}
+            </div>
           </div>
         )}
       </main>

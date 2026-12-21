@@ -1,64 +1,12 @@
 import { Controller, Post, Body, Res, Logger } from '@nestjs/common';
 import { Response } from 'express';
-import { AutomationService, AutomationCandidate } from './automation.service';
 import { GroqService } from '../shared/groq.service';
 
 @Controller('api')
 export class AutomationController {
   private readonly logger = new Logger(AutomationController.name);
 
-  constructor(
-    private readonly automationService: AutomationService,
-    private readonly groqService: GroqService,
-  ) {}
-
-  @Post('automate')
-  async automate(
-    @Body('candidates') candidates: AutomationCandidate[],
-    @Res() res: Response,
-  ) {
-    res.setHeader('Content-Type', 'application/x-ndjson');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-
-    const send = (data: any) => {
-      res.write(JSON.stringify(data) + '\n');
-    };
-
-    if (!candidates || candidates.length === 0) {
-      send({ status: 'error', message: 'No candidates provided' });
-      res.end();
-      return;
-    }
-
-    send({
-      status: 'starting',
-      message: `Starting LinkedIn automation for ${candidates.length} candidates...`,
-      total: candidates.length,
-    });
-
-    const results = await this.automationService.runCampaign(
-      candidates,
-      (result) => {
-        send({
-          status: 'progress',
-          result,
-        });
-      },
-    );
-
-    const sent = results.filter(r => r.status === 'sent').length;
-    const failed = results.filter(r => r.status === 'failed').length;
-
-    send({
-      status: 'complete',
-      message: `Automation complete. Sent: ${sent}, Failed: ${failed}`,
-      results,
-      summary: { sent, failed, total: results.length },
-    });
-
-    res.end();
-  }
+  constructor(private readonly groqService: GroqService) {}
 
   @Post('generate-messages')
   async generateMessages(

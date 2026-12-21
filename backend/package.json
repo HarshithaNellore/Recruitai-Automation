@@ -11,17 +11,12 @@
     "test": "jest"
   },
   "dependencies": {
-    "@google/genai": "^2.13.0",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
-    "axios": "^1.7.0",
     "class-transformer": "^0.5.0",
     "class-validator": "^0.14.0",
-    "dotenv": "^16.4.0",
-    "duck-duck-scrape": "^2.2.0",
-    "playwright": "^1.62.0",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0"
   },

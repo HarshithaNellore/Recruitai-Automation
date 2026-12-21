@@ -1,47 +1,46 @@
-# RecruitAI: Autonomous LinkedIn Sourcing & Outreach
+# RecruitAI: AI-Powered LinkedIn Sourcing & Outreach Drafts
 
 ![RecruitAI Demo](./RecruitAI.gif)
 
-RecruitAI is a powerful, AI-driven recruitment automation platform. It allows recruiters to use plain-English prompts to search, rank, and autonomously reach out to hyper-targeted candidates on LinkedIn. 
-
-It is completely stateless, extremely lightweight, and utilizes a stunning Glassmorphic UI.
+RecruitAI is a stateless recruitment sourcing and outreach drafting platform. It lets recruiters enter plain-English prompts to parse search criteria, source matching LinkedIn profiles via SerpAPI, rank candidates, generate personalized outreach messages, and copy each message to send manually on LinkedIn.
 
 ---
 
-## 🌟 Key Features
+## Key Features
 
-* **Natural Language Parsing**: Just type what you want (e.g., *"Find me 10 Senior Java Developers from Siemens, Amazon, or Meta"*). The system uses the **Groq API (Llama 3.3)** to instantly parse your requirements.
-* **Intelligent Auto-Sourcing**: Uses **SerpAPI** to perform parallel Google X-Ray searches across LinkedIn to find matching candidates. 
-* **Equal Representation**: Ensures search results don't heavily favor larger companies (like Amazon). If multiple companies are specified, RecruitAI queries each independently and round-robin sorts the final list so you get perfectly balanced results.
-* **Custom Candidate Count**: Supports exact candidate targets (e.g., extracting exactly 15 candidates).
-* **AI Message Generation**: Uses LLMs to draft personalized, hyper-contextual outreach messages for every single candidate.
-* **Autonomous LinkedIn Automation**: Uses **Playwright** to headlessly log into your LinkedIn, navigate to the targeted candidates, click "Connect", and send the personalized messages automatically.
-* **Premium UI**: Built with Next.js and Tailwind, featuring deep mesh gradients, glassmorphism (`backdrop-blur`), skeleton loaders, and staggered Framer-like animations.
+* **Natural Language Parsing**: Type what you need (e.g., *"Find me 10 Senior Java Developers from Siemens, Amazon, or Meta"*). The backend uses the **Groq API** (`openai/gpt-oss-120b` by default, configurable via `GROQ_MODEL`) to extract role, companies, location, experience, skills, and target count, with a regex fallback parser when Groq is unavailable.
+* **Intelligent Sourcing & Ranking**: Uses **SerpAPI** to search LinkedIn profiles and ranks candidates across role, company, experience, skills, and seniority.
+* **Equal Company Representation**: When multiple companies are specified, RecruitAI queries each company independently so larger companies do not crowd out smaller ones.
+* **AI Outreach Message Generation**: Calls `/api/generate-messages` via Groq to draft personalized outreach messages for each candidate (with template fallbacks and a UI warning if fallback mode is used), plus a one-click **Copy & Send** button that copies the message and opens the candidate's LinkedIn profile.
 
 ---
 
-## 🛠️ Technology Stack
+## Technology Stack
 
-* **Frontend**: Next.js 14 (App Router), React, Tailwind CSS (Glassmorphic design)
-* **Backend**: NestJS, TypeScript
+* **Frontend**: Next.js 16 (`16.2.12`, App Router), React 19, Tailwind CSS 4
+* **Backend**: NestJS 11, TypeScript
 * **Search Engine**: SerpAPI (Google Search API)
-* **AI Engine**: Groq API (Llama 3.3)
-* **Browser Automation**: Playwright
+* **AI Engine**: Groq API (`openai/gpt-oss-120b` default via `GROQ_MODEL`)
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
-You will need the following API keys set up in your `.env` file at the root of the project:
+Copy `.env.example` to `.env` at the root of the project and set your values:
 
 ```env
-GROQ_API_KEY="your_groq_api_key"
-SERPAPI_KEY="your_serpapi_key"
-LINKEDIN_EMAIL="your_linkedin_login_email"
-LINKEDIN_PASSWORD="your_linkedin_password"
+GROQ_API_KEY=
+GROQ_MODEL=
+SERPAPI_KEY=
+PORT=
+FRONTEND_URL=
 ```
+
+* `GROQ_MODEL` defaults to `openai/gpt-oss-120b` if omitted.
+* `PORT` defaults to `5000` if omitted.
+* `FRONTEND_URL` defaults to `http://localhost:3000,http://127.0.0.1:3000` if omitted.
 
 ### Installation
 
@@ -59,29 +58,31 @@ LINKEDIN_PASSWORD="your_linkedin_password"
 
 ### Running the Application
 
-1. **Start the Backend (NestJS)**
+1. **Start the Backend (NestJS):**
    ```bash
    cd backend
    npm run start:dev
    ```
-   The backend will run on `http://localhost:5000`.
+   The backend runs on `http://localhost:5000` (or `PORT`).
 
-2. **Start the Frontend (Next.js)**
+2. **Start the Frontend (Next.js):**
    ```bash
    cd frontend
    npm run dev
    ```
-   The frontend will run on `http://localhost:3000`.
+   The frontend runs on `http://localhost:3000`.
 
-Open your browser to `http://localhost:3000` and start auto-sourcing!
+### Running Tests
+
+Run the backend Jest unit tests from `backend/`:
+
+```bash
+cd backend
+npm test
+```
 
 ---
 
-## 📝 Architecture Notes
+## Architecture Notes
 
-* **Stateless Design**: RecruitAI operates without a database. Every query runs dynamically in real-time, pulling live data from the web and avoiding stale candidate pools.
-* **Headless Automation**: The Playwright automation script runs in headless mode to maximize speed, though it can be configured to run headfully for debugging purposes.
-
----
-
-*Built by your AI Pair Programmer.*
+* **Stateless Design**: RecruitAI operates without a database; queries run dynamically in real time.
