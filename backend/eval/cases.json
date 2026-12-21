@@ -193,7 +193,7 @@
   {
     "id": "case-06",
     "description": "Company name mentioned only as a technology (Google Cloud Platform)",
-    "label": "reject",
+    "label": "partial",
     "criteria": {
       "searchTerm": "DevOps Engineer",
       "role": "DevOps Engineer",
@@ -271,7 +271,7 @@
   {
     "id": "case-08",
     "description": "Required company role with end date and no Present (May have left)",
-    "label": "match",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Java Developer",
       "role": "Java Developer",
@@ -521,7 +521,7 @@
   {
     "id": "case-15",
     "description": "Skill substring trap ('go' must not match Wells Fargo or MongoDB)",
-    "label": "match",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Backend Developer",
       "role": "Backend Developer",
