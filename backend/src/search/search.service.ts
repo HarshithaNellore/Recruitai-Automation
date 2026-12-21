@@ -85,6 +85,10 @@ export class SearchService {
           }
           const data = await res.json();
           if (data.error) {
+            if (/hasn't returned any results/i.test(data.error)) {
+              this.logger.log(`SerpAPI returned no results for "${company}" page ${page}: ${data.error}`);
+              break;
+            }
             this.logger.error(`SerpAPI API error: ${data.error}`);
             throw new Error(`SerpAPI error: ${data.error}`);
           }

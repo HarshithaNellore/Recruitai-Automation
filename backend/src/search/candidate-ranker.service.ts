@@ -104,25 +104,36 @@ export class CandidateRankerService {
   private mayHaveLeftCompany(candidateRole: string, snippet: string, companyLower: string): boolean {
     const text = `${candidateRole || ''} ${snippet || ''}`;
     const escaped = companyLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const segments = text.split(/[·|;\n]+/);
-
-    const endDatePattern = /\b(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:[a-z]{3,9}\s+)?(?:19|20)\d{2}\b/i;
-    const presentPattern = /\b(?:present|current|now)\b/i;
     const companyPattern = new RegExp(`\\b${escaped}\\b`, 'i');
+    if (!companyPattern.test(text)) return false;
 
-    for (const seg of segments) {
-      if (companyPattern.test(seg) && endDatePattern.test(seg) && !presentPattern.test(seg)) {
+    const educationPattern = /\b(?:university|college|institute|school|b\.?tech|m\.?tech|b\.?e|b\.?sc|m\.?sc|mba|ph\.?d|bachelor|master|degree|education)\b/i;
+    const endDatePattern = /\b(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:[a-z]{3,9}\s+)?(?:19|20)\d{2}\b/i;
+    const presentDatePattern = /\b(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:present|current|now)\b/i;
+    const presentPattern = /\b(?:present|current|now)\b/i;
+
+    // Split on section/entry delimiters so another employer's or education's dates stay isolated
+    const clauses = text.split(/(?:\.\.\.|[|;\n]|(?=\b(?:Experience|Education)\s*:))/i);
+
+    for (const clause of clauses) {
+      if (!companyPattern.test(clause)) continue;
+      if (educationPattern.test(clause)) continue;
+
+      // Prefer a date range directly following the required company (within the same role entry)
+      const afterCompanyMatch = clause.match(new RegExp(`\\b${escaped}\\b([\\s\\S]{0,60})`, 'i'));
+      if (afterCompanyMatch) {
+        const after = afterCompanyMatch[1];
+        // Stop before another employer marker like "at <OtherCompany>"
+        const beforeNextEmployer = after.split(/\bat\s+[A-Z]/)[0];
+        if (presentDatePattern.test(beforeNextEmployer)) return false;
+        if (endDatePattern.test(beforeNextEmployer)) return true;
+      }
+
+      // Otherwise only treat the clause's date range as belonging to this company if the clause has no other employer
+      const hasOtherEmployer = /\bat\s+[A-Z]/i.test(clause.replace(companyPattern, ''));
+      if (!hasOtherEmployer && endDatePattern.test(clause) && !presentPattern.test(clause)) {
         return true;
       }
-    }
-
-    const windowRegex = new RegExp(
-      `\\b${escaped}\\b[^.]{0,80}?\\b(?:19|20)\\d{2}\\s*(?:[-–—]|to)\\s*(?:[a-z]{3,9}\\s+)?(?:19|20)\\d{2}\\b`,
-      'i',
-    );
-    const match = text.match(windowRegex);
-    if (match && !presentPattern.test(match[0])) {
-      return true;
     }
 
     return false;
@@ -161,7 +172,7 @@ export class CandidateRankerService {
     const allText = `${candidateExpText || ''} ${snippet || ''}`.toLowerCase();
     
     const expMatches = [
-      ...(allText.match(/(\d+)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:experience|exp)\b/g) || []),
+      ...(allText.match(/(\d+)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z]+\s+){0,3}(?:experience|exp)\b/g) || []),
       ...(allText.match(/experience\s*[:\-]?\s*(\d+)\+?\s*(?:years?|yrs?)\b/g) || []),
     ];
     if (expMatches.length > 0) {

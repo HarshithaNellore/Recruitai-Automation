@@ -68,4 +68,43 @@ describe('SearchService', () => {
       'SerpAPI error (401): Invalid API key',
     );
   });
+
+  it('treats "Google hasn\'t returned any results for this query." as 0 results and continues to other companies', async () => {
+    process.env.SERPAPI_KEY = 'test-key';
+    const service = new SearchService(new CandidateRankerService());
+
+    const multiCompanyCriteria: SearchCriteria = {
+      ...criteria,
+      companies: ['UnknownCorp', 'Stripe'],
+    };
+
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          error: "Google hasn't returned any results for this query.",
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          organic_results: [
+            {
+              title: 'Carol Lee - Backend Developer - Stripe',
+              link: 'https://www.linkedin.com/in/carol-lee',
+              snippet: 'Backend developer at Stripe.',
+            },
+          ],
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ organic_results: [] }),
+      } as Response);
+
+    const candidates = await service.fetchLinkedInCandidates(multiCompanyCriteria);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0].company).toBe('Stripe');
+  });
 });

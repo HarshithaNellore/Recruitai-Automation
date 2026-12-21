@@ -143,4 +143,48 @@ describe('CandidateRankerService', () => {
     const ranked = ranker.rank([failsExpButHighSkills, unknownExp, meetsExp], criteria);
     expect(ranked.map(c => c.id)).toEqual([3, 2, 1]);
   });
+
+  it('extracts experience from phrases with intervening words like "9 years of professional IT experience"', () => {
+    const criteria: SearchCriteria = {
+      ...baseCriteria,
+      minExp: 5,
+      maxExp: 99,
+      experienceDisplay: '5+ years',
+    };
+
+    const candidate = makeCandidate({
+      id: 1,
+      name: 'Kiran Rao',
+      snippet: '9 years of professional IT experience in backend engineering.',
+    });
+
+    const ranked = ranker.rank([candidate], criteria);
+    expect(ranked[0].matchReasons.some(r => r.includes('Experience: ~9 years'))).toBe(true);
+  });
+
+  it('does not mark "May have left" from an education date range or another employer\'s dates', () => {
+    const criteria: SearchCriteria = {
+      ...baseCriteria,
+      companies: ['Amazon'],
+    };
+
+    const withEducationDates = makeCandidate({
+      id: 1,
+      name: 'Neha Verma',
+      company: 'Amazon',
+      snippet: 'Backend Developer at Amazon. Education: B.Tech Computer Science, IIT Delhi (2015 - 2019).',
+    });
+
+    const withOtherEmployerDates = makeCandidate({
+      id: 2,
+      name: 'Rohan Das',
+      company: 'Amazon',
+      snippet: 'Backend Developer at Amazon. Software Engineer at Infosys (2018 - 2021).',
+    });
+
+    const ranked = ranker.rank([withEducationDates, withOtherEmployerDates], criteria);
+    expect(ranked).toHaveLength(2);
+    expect(ranked[0].matchReasons.some(r => r.includes('May have left'))).toBe(false);
+    expect(ranked[1].matchReasons.some(r => r.includes('May have left'))).toBe(false);
+  });
 });
