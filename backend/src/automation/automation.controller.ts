@@ -1,10 +1,16 @@
-import { Controller, Post, Body, Res } from '@nestjs/common';
+import { Controller, Post, Body, Res, Logger } from '@nestjs/common';
 import { Response } from 'express';
 import { AutomationService, AutomationCandidate } from './automation.service';
+import { GroqService } from '../shared/groq.service';
 
 @Controller('api')
 export class AutomationController {
-  constructor(private readonly automationService: AutomationService) {}
+  private readonly logger = new Logger(AutomationController.name);
+
+  constructor(
+    private readonly automationService: AutomationService,
+    private readonly groqService: GroqService,
+  ) {}
 
   @Post('automate')
   async automate(
@@ -61,13 +67,23 @@ export class AutomationController {
     @Body('recruiterCompany') recruiterCompany: string,
     @Res() res: Response,
   ) {
-    const groqKey = process.env.GROQ_API_KEY;
-    if (!groqKey) {
-      res.json({ error: 'GROQ_API_KEY not configured' });
+    const messages: { name: string; message: string }[] = [];
+    let usedFallback = false;
+
+    const buildFallbackMessage = (candidate: any) =>
+      `Hi ${candidate.name}, I came across your profile and was impressed by your experience as a ${candidate.role}. I'd love to connect and discuss an exciting opportunity that aligns with your background. Would you be open to a quick chat?`;
+
+    if (!this.groqService.isConfigured()) {
+      usedFallback = true;
+      for (const candidate of candidates) {
+        messages.push({
+          name: candidate.name,
+          message: buildFallbackMessage(candidate),
+        });
+      }
+      res.json({ messages, usedFallback });
       return;
     }
-
-    const messages: { name: string; message: string }[] = [];
 
     for (const candidate of candidates) {
       try {
@@ -82,41 +98,26 @@ ${recruiterCompany ? `Your Company: ${recruiterCompany}` : ''}
 
 Write a personalized message to reach out to this candidate. Reference their specific experience and skills. Do NOT include a subject line, just the message body.`;
 
-        const apiRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${groqKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: 'llama-3.3-70b-versatile',
-            messages: [
-              { role: 'user', content: prompt },
-            ],
-            temperature: 0.7,
-            max_tokens: 400,
-          }),
+        const messageText = await this.groqService.chatCompletion({
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.7,
+          maxTokens: 1500,
         });
-
-        if (!apiRes.ok) {
-          throw new Error(`Groq API error: ${apiRes.status}`);
-        }
-
-        const data = await apiRes.json();
-        const messageText = data.choices?.[0]?.message?.content || '';
 
         messages.push({
           name: candidate.name,
-          message: messageText.trim(),
+          message: messageText,
         });
       } catch (err: any) {
+        this.logger.warn(`Message generation fallback for ${candidate.name}: ${err.message || err}`);
+        usedFallback = true;
         messages.push({
           name: candidate.name,
-          message: `Hi ${candidate.name}, I came across your profile and was impressed by your experience as a ${candidate.role}. I'd love to connect and discuss an exciting opportunity that aligns with your background. Would you be open to a quick chat?`,
+          message: buildFallbackMessage(candidate),
         });
       }
     }
 
-    res.json({ messages });
+    res.json({ messages, usedFallback });
   }
 }

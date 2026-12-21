@@ -83,11 +83,15 @@ export class SearchController {
           totalFetched: rawCandidates.length,
           totalAfterFilter: ranked.length,
           requestedCount: criteria.count || null,
+          usedFallback: Boolean(criteria.usedFallback),
         },
       });
       res.end();
     } catch (err) {
       console.error('Search error:', err);
+      try {
+        send({ step: -1, msg: 'Error', error: 'Search failed. Please try again.' });
+      } catch (_) { /* response may already be closed */ }
       res.end();
     }
   }
@@ -149,11 +153,15 @@ export class SearchController {
           totalFetched: rawCandidates.length,
           totalAfterFilter: ranked.length,
           requestedCount: criteria.count || null,
+          usedFallback: Boolean(criteria.usedFallback),
         },
       });
       res.end();
     } catch (err) {
       console.error('Autonomous error:', err);
+      try {
+        send({ step: -1, msg: 'Error', error: 'Search failed. Please try again.' });
+      } catch (_) { /* response may already be closed */ }
       res.end();
     }
   }

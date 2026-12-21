@@ -33,13 +33,19 @@ async function readNdjsonStream(
   const reader = res.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let finalResult: SearchResult | AutonomousResult | null = null;
+  // Buffer for incomplete lines split across TCP chunks (Bug 6 fix)
+  let lineBuffer = '';
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
 
     const chunk = decoder.decode(value, { stream: true });
-    const lines = chunk.split('\n');
+    lineBuffer += chunk;
+    const lines = lineBuffer.split('\n');
+
+    // The last element may be an incomplete line — keep it in the buffer
+    lineBuffer = lines.pop() || '';
 
     for (const line of lines) {
       if (!line.trim()) continue;
@@ -52,6 +58,19 @@ async function readNdjsonStream(
       } catch (e) {
         console.error('Error parsing NDJSON line', e, line);
       }
+    }
+  }
+
+  // Process any remaining buffered content
+  if (lineBuffer.trim()) {
+    try {
+      const parsed = JSON.parse(lineBuffer) as ProgressStep;
+      onProgress(parsed);
+      if (parsed.result) {
+        finalResult = parsed.result;
+      }
+    } catch (e) {
+      console.error('Error parsing final NDJSON line', e, lineBuffer);
     }
   }
 
@@ -80,7 +99,7 @@ export async function generateMessagesViaLLM(
   candidates: Candidate[],
   jobDescription: string,
   recruiterCompany?: string,
-): Promise<{ name: string; message: string }[]> {
+): Promise<{ messages: { name: string; message: string }[]; usedFallback: boolean }> {
   const res = await fetch(`${API_BASE}/generate-messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -96,7 +115,10 @@ export async function generateMessagesViaLLM(
     }),
   });
   const data = await res.json();
-  return data.messages || [];
+  return {
+    messages: data.messages || [],
+    usedFallback: Boolean(data.usedFallback),
+  };
 }
 
 export interface AutomationProgress {

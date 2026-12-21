@@ -12,6 +12,7 @@ export interface SearchCriteria {
   skills: string[];
   experienceDisplay: string;
   count?: number;
+  usedFallback?: boolean;
 }
 
 export interface RawCandidate {

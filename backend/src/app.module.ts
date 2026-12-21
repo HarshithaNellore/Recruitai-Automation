@@ -5,6 +5,7 @@ import { resolve } from 'path';
 import { SearchModule } from './search/search.module';
 import { LinkedinModule } from './linkedin/linkedin.module';
 import { AutomationModule } from './automation/automation.module';
+import { SharedModule } from './shared/shared.module';
 
 @Controller()
 export class AppController {
@@ -33,6 +34,7 @@ export class AppController {
       isGlobal: true,
       envFilePath: resolve(__dirname, '../../.env'),
     }),
+    SharedModule,
     SearchModule,
     LinkedinModule,
     AutomationModule,

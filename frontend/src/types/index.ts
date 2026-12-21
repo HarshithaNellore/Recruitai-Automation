@@ -40,6 +40,7 @@ export interface SearchResult {
   requestedCount?: number | null;
   totalFetched: number;
   totalAfterFilter: number;
+  usedFallback?: boolean;
 }
 
 export interface AutonomousResult {
@@ -51,6 +52,7 @@ export interface AutonomousResult {
   requestedCount?: number | null;
   totalFetched?: number;
   totalAfterFilter?: number;
+  usedFallback?: boolean;
 }
 
 export interface ProgressStep {

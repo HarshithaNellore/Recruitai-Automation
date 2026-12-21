@@ -20,6 +20,7 @@ export default function Home() {
   const [autoResult, setAutoResult] = useState<AutonomousResult | null>(null);
   
   const [messages, setMessages] = useState<Record<number, string>>({});
+  const [messagesFallback, setMessagesFallback] = useState(false);
   const [approvedIds, setApprovedIds] = useState<Set<number>>(new Set());
   const [campaignQueued, setCampaignQueued] = useState(false);
   const [automationResults, setAutomationResults] = useState<any[]>([]);
@@ -32,6 +33,7 @@ export default function Home() {
     setProgressSteps([]);
     setAutoResult(null);
     setMessages({});
+    setMessagesFallback(false);
     setApprovedIds(new Set());
     setCampaignQueued(false);
     setAutomationResults([]);
@@ -51,21 +53,26 @@ export default function Home() {
     if (!autoResult) return;
     setLoading(true);
     try {
-      const llmMessages = await generateMessagesViaLLM(
+      const { messages: llmMessages, usedFallback } = await generateMessagesViaLLM(
         autoResult.candidates,
         autoResult.criteria.role,
       );
       
       const newMsgs: Record<number, string> = {};
       const newApproved = new Set<number>();
+      let usedAnyFallback = usedFallback;
       
       for (const candidate of autoResult.candidates) {
         const llmMsg = llmMessages.find(m => m.name === candidate.name);
+        if (!llmMsg?.message) {
+          usedAnyFallback = true;
+        }
         newMsgs[candidate.id] = llmMsg?.message || `Hi ${candidate.name}, I was impressed by your experience as a ${candidate.role}. Would you be open to discussing an exciting opportunity?`;
         newApproved.add(candidate.id);
       }
       
       setMessages(newMsgs);
+      setMessagesFallback(usedAnyFallback);
       setApprovedIds(newApproved);
       setStep(3);
     } catch (e) {
@@ -136,6 +143,14 @@ export default function Home() {
         
         {step === 2 && autoResult && (
           <div className="animate-fade-in">
+            {autoResult.usedFallback && (
+              <div className="mb-4 p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-3">
+                <span className="text-amber-500 text-xl mt-0.5">⚠️</span>
+                <p className="text-sm font-medium text-amber-800">
+                  AI prompt parsing was unavailable; used the regex fallback parser instead. Please verify the active filters below.
+                </p>
+              </div>
+            )}
             <FilterBanner criteria={autoResult.criteria} />
             <CandidateList 
               candidates={autoResult.candidates}
@@ -178,6 +193,14 @@ export default function Home() {
             ) : (
               <div>
                 <h2 className="text-lg font-bold text-gray-900 mb-4">Review & Send Outreach</h2>
+                {messagesFallback && (
+                  <div className="mb-4 p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-3">
+                    <span className="text-amber-500 text-xl mt-0.5">⚠️</span>
+                    <p className="text-sm font-medium text-amber-800">
+                      AI message generation was unavailable for one or more candidates; fallback template messages were used instead.
+                    </p>
+                  </div>
+                )}
                 {autoResult?.candidates.map(c => (
                   <MessagePreview 
                     key={c.id}

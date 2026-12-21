@@ -1,36 +1,29 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ROLE_FAMILIES } from '../shared/role-families';
+import { ROLE_FAMILIES, KNOWN_COMPANIES } from '../shared/role-families';
 import { SearchCriteria } from '../shared/types';
+import { GroqService } from '../shared/groq.service';
 
 @Injectable()
 export class PromptParserService {
   private readonly logger = new Logger(PromptParserService.name);
-  private groqKey: string | null = null;
 
-  constructor() {
-    this.groqKey = process.env.GROQ_API_KEY || null;
-    if (this.groqKey) {
-      this.logger.log('Groq API (Llama 3.3 70B) initialized for prompt parsing');
-    } else {
-      this.logger.warn('No GROQ_API_KEY found. Using regex parser only.');
-    }
-  }
+  constructor(private readonly groqService: GroqService) {}
 
   async extractRequirements(prompt: string): Promise<SearchCriteria> {
     if (!prompt || prompt.trim() === '') {
-      return this.fallbackExtract('');
+      return { ...this.fallbackExtract(''), usedFallback: true };
     }
 
-    if (this.groqKey) {
+    if (this.groqService.isConfigured()) {
       try {
         const result = await this.callGroq(prompt);
-        if (result) return result;
+        if (result) return { ...result, usedFallback: false };
       } catch (err: any) {
         this.logger.warn(`Groq failed: ${err.message || err}. Falling back to regex.`);
       }
     }
 
-    return this.fallbackExtract(prompt);
+    return { ...this.fallbackExtract(prompt), usedFallback: true };
   }
 
   private async callGroq(prompt: string): Promise<SearchCriteria | null> {
@@ -46,31 +39,16 @@ export class PromptParserService {
 If a field is not mentioned, use defaults: companies=[], minExp=0, maxExp=99, skills=[].
 If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/"Principal", set minExp=8.`;
 
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${this.groqKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: prompt },
-        ],
-        response_format: { type: 'json_object' },
-        temperature: 0,
-        max_tokens: 300,
-      }),
+    const text = await this.groqService.chatCompletion({
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: prompt },
+      ],
+      responseFormat: { type: 'json_object' },
+      temperature: 0,
+      maxTokens: 1500,
     });
 
-    if (!res.ok) {
-      const errBody = await res.text();
-      throw new Error(`Groq API ${res.status}: ${errBody}`);
-    }
-
-    const data = await res.json();
-    const text = data.choices?.[0]?.message?.content || '{}';
     const parsed = JSON.parse(text);
 
     this.logger.log(`Groq parsed: role="${parsed.role}" companies=[${parsed.companies?.join(', ')}] exp=${parsed.minExp}-${parsed.maxExp} skills=[${parsed.skills?.join(', ')}]`);
@@ -158,11 +136,60 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
 
     // --- 1. Extract Company ---
     let companies: string[] = [];
-    const companyMatch = prompt.match(/\b(?:from|at|for)\s+([A-Za-z0-9]+(?:[\s'-][A-Za-z0-9]+)*)/i);
-    if (companyMatch) {
-      const rawCompanies = companyMatch[1].split(/[,;&]|\band\b/).map(s => s.trim()).filter(s => s.length > 0);
-      const filler = new Set(['any', 'a', 'the', 'an', 'least', 'most', 'all', 'companies', 'company']);
-      companies = rawCompanies.filter(c => !filler.has(c.toLowerCase())).map(c => this.toTitleCase(c));
+
+    // First, try to match everything after "from"/"at" up to a sentence boundary.
+    // We specifically avoid matching "for" followed by role-like words (to prevent
+    // "looking for AI engineer" from capturing "AI engineer" as a company).
+    // Boundary markers: period, semicolon, "with", "who", "having", end of string.
+    const companyBlockMatch = prompt.match(
+      /\b(?:from|at(?!\s+(?:least|most)))\s+(.+?)(?:\s+(?:with|who|having|and\s+(?:at\s+least|minimum))\b|[.;]|$)/i
+    );
+    // Also try "for" but only if followed by something that looks like a company (not a role)
+    const companyForMatch = !companyBlockMatch
+      ? prompt.match(/\bfor\s+([A-Z][A-Za-z0-9]*(?:[\s,&]+(?:and\s+)?[A-Z][A-Za-z0-9]*)*)(?:\s+(?:with|who|having)\b|[.;]|$)/)
+      : null;
+
+    const rawCompanyBlock = companyBlockMatch?.[1] || companyForMatch?.[1] || '';
+
+    if (rawCompanyBlock) {
+      // Split on commas, semicolons, ampersands, "and", "or"
+      const rawCompanies = rawCompanyBlock
+        .split(/[,;&]|\band\b|\bor\b/i)
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+
+      // Filter out filler words, role words, and experience phrases
+      const filler = new Set(['any', 'a', 'the', 'an', 'least', 'most', 'all', 'companies', 'company', 'me']);
+      const roleWords = new Set([
+        'engineer', 'developer', 'manager', 'analyst', 'architect', 'scientist',
+        'designer', 'lead', 'senior', 'junior', 'intern', 'specialist', 'consultant',
+        'director', 'coordinator', 'administrator', 'recruiter', 'associate',
+      ]);
+
+      companies = rawCompanies
+        .filter(c => {
+          const lower = c.toLowerCase();
+          if (filler.has(lower)) return false;
+          // Reject if it looks like a role (all words are role words)
+          const words = lower.split(/\s+/);
+          if (words.every(w => roleWords.has(w) || filler.has(w))) return false;
+          // Reject experience phrases like "2 years"
+          if (/^\d+\s*(?:years?|yrs?)/i.test(c)) return false;
+          return true;
+        })
+        .map(c => this.toTitleCase(c));
+    }
+
+    // Cross-check: also scan for known companies mentioned anywhere in the prompt
+    // that might have been missed by the regex above
+    const knownCompaniesLower = KNOWN_COMPANIES.map(c => c.toLowerCase());
+    for (const known of knownCompaniesLower) {
+      if (promptLower.includes(known)) {
+        const titleCased = this.toTitleCase(known);
+        if (!companies.some(c => c.toLowerCase() === known)) {
+          companies.push(titleCased);
+        }
+      }
     }
 
     // --- 2. Extract Role ---
@@ -194,17 +221,23 @@ If seniority like "Senior" is mentioned without years, set minExp=5. For "Lead"/
     let minExp = 0;
     let maxExp = 99;
 
+    // Match patterns like: "5+ years", "5+ yrs"
     const expPlus = promptLower.match(/(\d+)\+\s*(?:years?|yrs?)/);
     if (expPlus) {
       minExp = parseInt(expPlus[1], 10);
       maxExp = 99;
     } else {
+      // Match patterns like: "3-5 years", "3–5 years"
       const expRange = promptLower.match(/(\d+)\s*[-–]\s*(\d+)\s*(?:years?|yrs?)/);
       if (expRange) {
         minExp = parseInt(expRange[1], 10);
         maxExp = parseInt(expRange[2], 10);
       } else {
-        const expSingle = promptLower.match(/(\d+)\s*(?:years?|yrs?)/);
+        // Match patterns like: "2 years", "2 years of experience", "2 year experience",
+        // "at least 3 years", "minimum 4 years", "with 2 years"
+        const expSingle = promptLower.match(
+          /(?:at\s+least\s+|minimum\s+|with\s+|having\s+)?(\d+)\s*(?:years?|yrs?)(?:\s+(?:of\s+)?(?:experience|exp|work))?/
+        );
         if (expSingle) {
           minExp = parseInt(expSingle[1], 10);
           maxExp = 99;
