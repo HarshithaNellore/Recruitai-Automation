@@ -2,15 +2,26 @@
   {
     "id": "case-01",
     "description": "Strong current employee match at Amazon with explicit experience and skills",
-    "label": "",
+    "label": "match",
     "criteria": {
       "searchTerm": "Senior Java Developer",
       "role": "Java Developer",
-      "roleFamily": ["java developer", "java engineer", "java programmer", "j2ee developer", "spring developer"],
-      "companies": ["Amazon"],
+      "roleFamily": [
+        "java developer",
+        "java engineer",
+        "java programmer",
+        "j2ee developer",
+        "spring developer"
+      ],
+      "companies": [
+        "Amazon"
+      ],
       "minExp": 5,
       "maxExp": 99,
-      "skills": ["java", "spring"],
+      "skills": [
+        "java",
+        "spring"
+      ],
       "experienceDisplay": "5+ years"
     },
     "candidate": {
@@ -21,21 +32,33 @@
       "linkedinUrl": "https://www.linkedin.com/in/aarav-mehta",
       "location": "Bengaluru",
       "snippet": "Senior Java Developer at Amazon · 2021 - Present. 7 years experience building microservices with Java and Spring.",
-      "skills": ["Java", "Spring"]
+      "skills": [
+        "Java",
+        "Spring"
+      ]
     }
   },
   {
     "id": "case-02",
     "description": "Former employee at Google (explicit 'Former' keyword)",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Backend Developer",
       "role": "Backend Developer",
-      "roleFamily": ["backend developer", "backend engineer", "back-end developer", "back-end engineer"],
-      "companies": ["Google"],
+      "roleFamily": [
+        "backend developer",
+        "backend engineer",
+        "back-end developer",
+        "back-end engineer"
+      ],
+      "companies": [
+        "Google"
+      ],
       "minExp": 3,
       "maxExp": 99,
-      "skills": ["python"],
+      "skills": [
+        "python"
+      ],
       "experienceDisplay": "3+ years"
     },
     "candidate": {
@@ -46,21 +69,34 @@
       "linkedinUrl": "https://www.linkedin.com/in/priya-nair",
       "location": "Hyderabad",
       "snippet": "Backend Engineer at Stripe. Former Software Engineer at Google. 6 years experience in Python and distributed systems.",
-      "skills": ["Python"]
+      "skills": [
+        "Python"
+      ]
     }
   },
   {
     "id": "case-03",
     "description": "Ex-Amazon employee (explicit 'Ex-Amazon' prefix)",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Cloud Engineer",
       "role": "Cloud Engineer",
-      "roleFamily": ["cloud engineer", "cloud architect", "aws engineer", "azure engineer", "gcp engineer"],
-      "companies": ["Amazon"],
+      "roleFamily": [
+        "cloud engineer",
+        "cloud architect",
+        "aws engineer",
+        "azure engineer",
+        "gcp engineer"
+      ],
+      "companies": [
+        "Amazon"
+      ],
       "minExp": 4,
       "maxExp": 99,
-      "skills": ["aws", "docker"],
+      "skills": [
+        "aws",
+        "docker"
+      ],
       "experienceDisplay": "4+ years"
     },
     "candidate": {
@@ -71,21 +107,34 @@
       "linkedinUrl": "https://www.linkedin.com/in/vikram-desai",
       "location": "Bengaluru",
       "snippet": "Cloud Architect at Flipkart | Ex-Amazon. 8 years experience with AWS and Docker.",
-      "skills": ["Aws", "Docker"]
+      "skills": [
+        "Aws",
+        "Docker"
+      ]
     }
   },
   {
     "id": "case-04",
     "description": "Company name mentioned only as a technology (Oracle database)",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Data Engineer",
       "role": "Data Engineer",
-      "roleFamily": ["data engineer", "data infrastructure engineer", "etl developer", "big data engineer"],
-      "companies": ["Oracle"],
+      "roleFamily": [
+        "data engineer",
+        "data infrastructure engineer",
+        "etl developer",
+        "big data engineer"
+      ],
+      "companies": [
+        "Oracle"
+      ],
       "minExp": 3,
       "maxExp": 99,
-      "skills": ["sql", "python"],
+      "skills": [
+        "sql",
+        "python"
+      ],
       "experienceDisplay": "3+ years"
     },
     "candidate": {
@@ -96,21 +145,34 @@
       "linkedinUrl": "https://www.linkedin.com/in/sneha-kulkarni",
       "location": "Pune",
       "snippet": "Data Engineer at TCS working with Oracle SQL, PL/SQL, and Python ETL pipelines. 5 years experience.",
-      "skills": ["Sql", "Python"]
+      "skills": [
+        "Sql",
+        "Python"
+      ]
     }
   },
   {
     "id": "case-05",
     "description": "Company name mentioned only as a technology (Microsoft Azure / .NET)",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Backend Developer",
       "role": "Backend Developer",
-      "roleFamily": ["backend developer", "backend engineer", "back-end developer"],
-      "companies": ["Microsoft"],
+      "roleFamily": [
+        "backend developer",
+        "backend engineer",
+        "back-end developer"
+      ],
+      "companies": [
+        "Microsoft"
+      ],
       "minExp": 2,
       "maxExp": 99,
-      "skills": ["c#", ".net", "azure"],
+      "skills": [
+        "c#",
+        ".net",
+        "azure"
+      ],
       "experienceDisplay": "2+ years"
     },
     "candidate": {
@@ -121,21 +183,36 @@
       "linkedinUrl": "https://www.linkedin.com/in/rahul-verma",
       "location": "Chennai",
       "snippet": "Backend Developer at Wipro specializing in Microsoft Azure, C#, and .NET Core. 4 years experience.",
-      "skills": ["C#", ".net", "Azure"]
+      "skills": [
+        "C#",
+        ".net",
+        "Azure"
+      ]
     }
   },
   {
     "id": "case-06",
     "description": "Company name mentioned only as a technology (Google Cloud Platform)",
-    "label": "",
+    "label": "reject",
     "criteria": {
       "searchTerm": "DevOps Engineer",
       "role": "DevOps Engineer",
-      "roleFamily": ["devops engineer", "devops", "site reliability engineer", "sre", "platform engineer"],
-      "companies": ["Google"],
+      "roleFamily": [
+        "devops engineer",
+        "devops",
+        "site reliability engineer",
+        "sre",
+        "platform engineer"
+      ],
+      "companies": [
+        "Google"
+      ],
       "minExp": 3,
       "maxExp": 99,
-      "skills": ["gcp", "kubernetes"],
+      "skills": [
+        "gcp",
+        "kubernetes"
+      ],
       "experienceDisplay": "3+ years"
     },
     "candidate": {
@@ -146,22 +223,35 @@
       "linkedinUrl": "https://www.linkedin.com/in/ananya-iyer",
       "location": "Bengaluru",
       "snippet": "SRE at Razorpay managing Google Cloud (GCP) and Kubernetes clusters. 5 years experience.",
-      "skills": ["Gcp", "Kubernetes"]
+      "skills": [
+        "Gcp",
+        "Kubernetes"
+      ]
     }
   },
   {
     "id": "case-07",
     "description": "Education date range alongside current employment at required company",
-    "label": "",
+    "label": "match",
     "criteria": {
       "searchTerm": "AI Engineer",
       "role": "Ai Engineer",
-      "roleFamily": ["ai engineer", "machine learning engineer", "ml engineer", "llm engineer"],
-      "companies": ["Microsoft"],
+      "roleFamily": [
+        "ai engineer",
+        "machine learning engineer",
+        "ml engineer",
+        "llm engineer"
+      ],
+      "companies": [
+        "Microsoft"
+      ],
       "location": "Hyderabad",
       "minExp": 2,
       "maxExp": 99,
-      "skills": ["python", "pytorch"],
+      "skills": [
+        "python",
+        "pytorch"
+      ],
       "experienceDisplay": "2+ years"
     },
     "candidate": {
@@ -172,21 +262,32 @@
       "linkedinUrl": "https://www.linkedin.com/in/karthik-reddy",
       "location": "Hyderabad",
       "snippet": "ML Engineer at Microsoft. 4 years experience in Python and PyTorch. Education: B.Tech, NIT Warangal (2015 - 2019).",
-      "skills": ["Python", "Pytorch"]
+      "skills": [
+        "Python",
+        "Pytorch"
+      ]
     }
   },
   {
     "id": "case-08",
     "description": "Required company role with end date and no Present (May have left)",
-    "label": "",
+    "label": "match",
     "criteria": {
       "searchTerm": "Java Developer",
       "role": "Java Developer",
-      "roleFamily": ["java developer", "java engineer", "spring developer"],
-      "companies": ["Siemens"],
+      "roleFamily": [
+        "java developer",
+        "java engineer",
+        "spring developer"
+      ],
+      "companies": [
+        "Siemens"
+      ],
       "minExp": 4,
       "maxExp": 99,
-      "skills": ["java"],
+      "skills": [
+        "java"
+      ],
       "experienceDisplay": "4+ years"
     },
     "candidate": {
@@ -197,21 +298,33 @@
       "linkedinUrl": "https://www.linkedin.com/in/meera-joshi",
       "location": "Pune",
       "snippet": "Java Developer at Siemens (2018 - 2022). 6 years experience in enterprise Java applications.",
-      "skills": ["Java"]
+      "skills": [
+        "Java"
+      ]
     }
   },
   {
     "id": "case-09",
     "description": "Missing / unknown experience with matching role and company",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Frontend Developer",
       "role": "Frontend Developer",
-      "roleFamily": ["frontend developer", "frontend engineer", "front-end developer", "react developer"],
-      "companies": ["Adobe"],
+      "roleFamily": [
+        "frontend developer",
+        "frontend engineer",
+        "front-end developer",
+        "react developer"
+      ],
+      "companies": [
+        "Adobe"
+      ],
       "minExp": 3,
       "maxExp": 99,
-      "skills": ["react", "typescript"],
+      "skills": [
+        "react",
+        "typescript"
+      ],
       "experienceDisplay": "3+ years"
     },
     "candidate": {
@@ -222,21 +335,30 @@
       "linkedinUrl": "https://www.linkedin.com/in/siddharth-kapoor",
       "location": "Noida",
       "snippet": "Frontend Engineer at Adobe building UI components with React and TypeScript.",
-      "skills": ["React", "Typescript"]
+      "skills": [
+        "React",
+        "Typescript"
+      ]
     }
   },
   {
     "id": "case-10",
     "description": "Single job duration without explicit experience statement (should not assume total experience)",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Backend Developer",
       "role": "Backend Developer",
-      "roleFamily": ["backend developer", "backend engineer"],
+      "roleFamily": [
+        "backend developer",
+        "backend engineer"
+      ],
       "companies": [],
       "minExp": 5,
       "maxExp": 99,
-      "skills": ["node", "sql"],
+      "skills": [
+        "node",
+        "sql"
+      ],
       "experienceDisplay": "5+ years"
     },
     "candidate": {
@@ -247,21 +369,32 @@
       "linkedinUrl": "https://www.linkedin.com/in/divya-sharma",
       "location": "Bengaluru",
       "snippet": "Senior Backend Developer at Swiggy (2 years). Working on Node and SQL services.",
-      "skills": ["Node", "Sql"]
+      "skills": [
+        "Node",
+        "Sql"
+      ]
     }
   },
   {
     "id": "case-11",
     "description": "Wrong role (Sales Manager instead of Software Engineer)",
-    "label": "",
+    "label": "reject",
     "criteria": {
       "searchTerm": "Software Engineer",
       "role": "Software Engineer",
-      "roleFamily": ["software engineer", "software developer", "sde"],
-      "companies": ["Amazon"],
+      "roleFamily": [
+        "software engineer",
+        "software developer",
+        "sde"
+      ],
+      "companies": [
+        "Amazon"
+      ],
       "minExp": 2,
       "maxExp": 99,
-      "skills": ["java"],
+      "skills": [
+        "java"
+      ],
       "experienceDisplay": "2+ years"
     },
     "candidate": {
@@ -278,15 +411,23 @@
   {
     "id": "case-12",
     "description": "Wrong role (Product Manager instead of Data Scientist)",
-    "label": "",
+    "label": "reject",
     "criteria": {
       "searchTerm": "Data Scientist",
       "role": "Data Scientist",
-      "roleFamily": ["data scientist", "applied scientist", "research scientist", "ml scientist"],
+      "roleFamily": [
+        "data scientist",
+        "applied scientist",
+        "research scientist",
+        "ml scientist"
+      ],
       "companies": [],
       "minExp": 3,
       "maxExp": 99,
-      "skills": ["python", "sql"],
+      "skills": [
+        "python",
+        "sql"
+      ],
       "experienceDisplay": "3+ years"
     },
     "candidate": {
@@ -297,21 +438,32 @@
       "linkedinUrl": "https://www.linkedin.com/in/nisha-gupta",
       "location": "Delhi",
       "snippet": "Technical Product Manager at Paytm working with Python analytics and SQL dashboards. 5 years experience.",
-      "skills": ["Python", "Sql"]
+      "skills": [
+        "Python",
+        "Sql"
+      ]
     }
   },
   {
     "id": "case-13",
     "description": "Experience fails minimum requirement (2 years experience when 5+ required)",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Senior Python Developer",
       "role": "Python Developer",
-      "roleFamily": ["python developer", "python engineer", "django developer", "flask developer"],
+      "roleFamily": [
+        "python developer",
+        "python engineer",
+        "django developer",
+        "flask developer"
+      ],
       "companies": [],
       "minExp": 5,
       "maxExp": 99,
-      "skills": ["python", "django"],
+      "skills": [
+        "python",
+        "django"
+      ],
       "experienceDisplay": "5+ years"
     },
     "candidate": {
@@ -322,21 +474,34 @@
       "linkedinUrl": "https://www.linkedin.com/in/aditya-singh",
       "location": "Gurugram",
       "snippet": "Python Developer at Zomato with 2 years experience in Django and REST APIs.",
-      "skills": ["Python", "Django"]
+      "skills": [
+        "Python",
+        "Django"
+      ]
     }
   },
   {
     "id": "case-14",
     "description": "Intervening words in experience phrase ('9 years of professional IT experience')",
-    "label": "",
+    "label": "match",
     "criteria": {
       "searchTerm": "DevOps Engineer",
       "role": "DevOps Engineer",
-      "roleFamily": ["devops engineer", "devops", "site reliability engineer", "sre"],
-      "companies": ["IBM"],
+      "roleFamily": [
+        "devops engineer",
+        "devops",
+        "site reliability engineer",
+        "sre"
+      ],
+      "companies": [
+        "IBM"
+      ],
       "minExp": 7,
       "maxExp": 99,
-      "skills": ["docker", "kubernetes"],
+      "skills": [
+        "docker",
+        "kubernetes"
+      ],
       "experienceDisplay": "7+ years"
     },
     "candidate": {
@@ -347,21 +512,30 @@
       "linkedinUrl": "https://www.linkedin.com/in/suresh-babu",
       "location": "Hyderabad",
       "snippet": "DevOps Engineer at IBM · 2020 - Present. 9 years of professional IT experience with Docker and Kubernetes.",
-      "skills": ["Docker", "Kubernetes"]
+      "skills": [
+        "Docker",
+        "Kubernetes"
+      ]
     }
   },
   {
     "id": "case-15",
     "description": "Skill substring trap ('go' must not match Wells Fargo or MongoDB)",
-    "label": "",
+    "label": "match",
     "criteria": {
       "searchTerm": "Backend Developer",
       "role": "Backend Developer",
-      "roleFamily": ["backend developer", "backend engineer"],
+      "roleFamily": [
+        "backend developer",
+        "backend engineer"
+      ],
       "companies": [],
       "minExp": 3,
       "maxExp": 99,
-      "skills": ["go", "kubernetes"],
+      "skills": [
+        "go",
+        "kubernetes"
+      ],
       "experienceDisplay": "3+ years"
     },
     "candidate": {
@@ -372,21 +546,29 @@
       "linkedinUrl": "https://www.linkedin.com/in/tarun-khanna",
       "location": "Bengaluru",
       "snippet": "Backend Developer at Wells Fargo using MongoDB and Java. 5 years experience.",
-      "skills": ["Java"]
+      "skills": [
+        "Java"
+      ]
     }
   },
   {
     "id": "case-16",
     "description": "Junior/Intern candidate when Senior (5+ years) is required",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Senior React Developer",
       "role": "React Developer",
-      "roleFamily": ["react developer", "react engineer", "reactjs developer"],
+      "roleFamily": [
+        "react developer",
+        "react engineer",
+        "reactjs developer"
+      ],
       "companies": [],
       "minExp": 5,
       "maxExp": 99,
-      "skills": ["react"],
+      "skills": [
+        "react"
+      ],
       "experienceDisplay": "5+ years"
     },
     "candidate": {
@@ -397,21 +579,33 @@
       "linkedinUrl": "https://www.linkedin.com/in/pooja-patel",
       "location": "Chennai",
       "snippet": "Junior React Developer at Freshworks. 1 year experience building frontend apps.",
-      "skills": ["React"]
+      "skills": [
+        "React"
+      ]
     }
   },
   {
     "id": "case-17",
     "description": "Confirmed current employee at Meta with other employer's past dates in snippet",
-    "label": "",
+    "label": "match",
     "criteria": {
       "searchTerm": "AI Engineer",
       "role": "Ai Engineer",
-      "roleFamily": ["ai engineer", "machine learning engineer", "ml engineer", "nlp engineer"],
-      "companies": ["Meta"],
+      "roleFamily": [
+        "ai engineer",
+        "machine learning engineer",
+        "ml engineer",
+        "nlp engineer"
+      ],
+      "companies": [
+        "Meta"
+      ],
       "minExp": 4,
       "maxExp": 99,
-      "skills": ["pytorch", "nlp"],
+      "skills": [
+        "pytorch",
+        "nlp"
+      ],
       "experienceDisplay": "4+ years"
     },
     "candidate": {
@@ -422,21 +616,31 @@
       "linkedinUrl": "https://www.linkedin.com/in/kunal-shah",
       "location": "Remote",
       "snippet": "AI Engineer at Meta · 2022 - Present. 6 years experience in PyTorch and NLP. Software Engineer at Infosys (2018 - 2021).",
-      "skills": ["Pytorch", "Nlp"]
+      "skills": [
+        "Pytorch",
+        "Nlp"
+      ]
     }
   },
   {
     "id": "case-18",
     "description": "Related role match (Full Stack Engineer when searching Backend Developer)",
-    "label": "",
+    "label": "match",
     "criteria": {
       "searchTerm": "Backend Developer",
       "role": "Backend Developer",
-      "roleFamily": ["backend developer", "backend engineer", "back-end developer"],
+      "roleFamily": [
+        "backend developer",
+        "backend engineer",
+        "back-end developer"
+      ],
       "companies": [],
       "minExp": 2,
       "maxExp": 99,
-      "skills": ["node", "typescript"],
+      "skills": [
+        "node",
+        "typescript"
+      ],
       "experienceDisplay": "2+ years"
     },
     "candidate": {
@@ -447,21 +651,31 @@
       "linkedinUrl": "https://www.linkedin.com/in/neha-agarwal",
       "location": "Bengaluru",
       "snippet": "Full Stack Developer at Atlassian using Node and TypeScript. 4 years experience.",
-      "skills": ["Node", "Typescript"]
+      "skills": [
+        "Node",
+        "Typescript"
+      ]
     }
   },
   {
     "id": "case-19",
     "description": "Invalid LinkedIn URL (company page instead of /in/ profile)",
-    "label": "",
+    "label": "reject",
     "criteria": {
       "searchTerm": "Software Engineer",
       "role": "Software Engineer",
-      "roleFamily": ["software engineer", "software developer"],
-      "companies": ["Uber"],
+      "roleFamily": [
+        "software engineer",
+        "software developer"
+      ],
+      "companies": [
+        "Uber"
+      ],
       "minExp": 2,
       "maxExp": 99,
-      "skills": ["go"],
+      "skills": [
+        "go"
+      ],
       "experienceDisplay": "2+ years"
     },
     "candidate": {
@@ -472,21 +686,28 @@
       "linkedinUrl": "https://www.linkedin.com/company/uber-com",
       "location": "San Francisco",
       "snippet": "Software Engineer roles at Uber using Go and microservices.",
-      "skills": ["Go"]
+      "skills": [
+        "Go"
+      ]
     }
   },
   {
     "id": "case-20",
     "description": "Directory / Profiles page masquerading as a candidate",
-    "label": "",
+    "label": "reject",
     "criteria": {
       "searchTerm": "Java Developer",
       "role": "Java Developer",
-      "roleFamily": ["java developer", "java engineer"],
+      "roleFamily": [
+        "java developer",
+        "java engineer"
+      ],
       "companies": [],
       "minExp": 0,
       "maxExp": 99,
-      "skills": ["java"],
+      "skills": [
+        "java"
+      ],
       "experienceDisplay": "Any"
     },
     "candidate": {
@@ -497,21 +718,33 @@
       "linkedinUrl": "https://www.linkedin.com/pub/dir/java/developer",
       "location": "—",
       "snippet": "View the profiles of professionals named Java Developer on LinkedIn.",
-      "skills": ["Java"]
+      "skills": [
+        "Java"
+      ]
     }
   },
   {
     "id": "case-21",
     "description": "Missing required skills despite matching role, company, and experience",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "Cloud Engineer",
       "role": "Cloud Engineer",
-      "roleFamily": ["cloud engineer", "cloud architect", "aws engineer"],
-      "companies": ["Airbnb"],
+      "roleFamily": [
+        "cloud engineer",
+        "cloud architect",
+        "aws engineer"
+      ],
+      "companies": [
+        "Airbnb"
+      ],
       "minExp": 3,
       "maxExp": 99,
-      "skills": ["aws", "kubernetes", "docker"],
+      "skills": [
+        "aws",
+        "kubernetes",
+        "docker"
+      ],
       "experienceDisplay": "3+ years"
     },
     "candidate": {
@@ -528,15 +761,23 @@
   {
     "id": "case-22",
     "description": "Candidate company is Unknown in title, but required company is in snippet (previously at Nvidia)",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "AI Engineer",
       "role": "Ai Engineer",
-      "roleFamily": ["ai engineer", "machine learning engineer", "deep learning engineer"],
-      "companies": ["Nvidia"],
+      "roleFamily": [
+        "ai engineer",
+        "machine learning engineer",
+        "deep learning engineer"
+      ],
+      "companies": [
+        "Nvidia"
+      ],
       "minExp": 3,
       "maxExp": 99,
-      "skills": ["pytorch"],
+      "skills": [
+        "pytorch"
+      ],
       "experienceDisplay": "3+ years"
     },
     "candidate": {
@@ -547,17 +788,25 @@
       "linkedinUrl": "https://www.linkedin.com/in/arjun-menon",
       "location": "Pune",
       "snippet": "Deep Learning Engineer. Previously at Nvidia working on CUDA and PyTorch. 5 years experience.",
-      "skills": ["Pytorch"]
+      "skills": [
+        "Pytorch"
+      ]
     }
   },
   {
     "id": "case-23",
     "description": "Exact role, no company filter, no skills filter, meets experience range",
-    "label": "",
+    "label": "match",
     "criteria": {
       "searchTerm": "Mobile Developer",
       "role": "Mobile Developer",
-      "roleFamily": ["mobile developer", "mobile engineer", "ios developer", "android developer", "flutter developer"],
+      "roleFamily": [
+        "mobile developer",
+        "mobile engineer",
+        "ios developer",
+        "android developer",
+        "flutter developer"
+      ],
       "companies": [],
       "minExp": 2,
       "maxExp": 6,
@@ -578,15 +827,22 @@
   {
     "id": "case-24",
     "description": "Overqualified candidate exceeding maxExp (12 years experience when 1-4 years required)",
-    "label": "",
+    "label": "partial",
     "criteria": {
       "searchTerm": "QA Engineer",
       "role": "Qa Engineer",
-      "roleFamily": ["qa engineer", "quality assurance engineer", "test engineer", "sdet"],
+      "roleFamily": [
+        "qa engineer",
+        "quality assurance engineer",
+        "test engineer",
+        "sdet"
+      ],
       "companies": [],
       "minExp": 1,
       "maxExp": 4,
-      "skills": ["python"],
+      "skills": [
+        "python"
+      ],
       "experienceDisplay": "1–4 years"
     },
     "candidate": {
@@ -597,17 +853,21 @@
       "linkedinUrl": "https://www.linkedin.com/in/manish-tiwari",
       "location": "Mumbai",
       "snippet": "SDET at BrowserStack with 12 years experience in test automation and Python.",
-      "skills": ["Python"]
+      "skills": [
+        "Python"
+      ]
     }
   },
   {
     "id": "case-25",
     "description": "Salesforce Developer role (non-family role) with matching location and experience",
-    "label": "",
+    "label": "match",
     "criteria": {
       "searchTerm": "Salesforce Developers",
       "role": "Salesforce Developers",
-      "roleFamily": ["salesforce developers"],
+      "roleFamily": [
+        "salesforce developers"
+      ],
       "companies": [],
       "location": "Hyderabad",
       "minExp": 3,
