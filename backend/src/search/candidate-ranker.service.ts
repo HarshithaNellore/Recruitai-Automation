@@ -14,33 +14,16 @@ export class CandidateRankerService {
     const nameLower = name.toLowerCase().trim();
     
     if (companies && companies.length > 0) {
-      if (companies.some(company => nameLower === company.toLowerCase())) {
+      if (companies.some(company => nameLower.includes(company.toLowerCase()) || company.toLowerCase().includes(nameLower))) {
         return false;
       }
     }
-
-    // These indicate the result is NOT a person's profile (e.g. a company page,
-    // job listing, or directory entry). We check each word individually so that
-    // real names like "Paige Archer" aren't false-positive filtered.
-    const nonPersonPageIndicators = [
-      'linkedin', 'jobs', 'hiring', 'careers', 'company', 'page', 'group',
-      'profiles', 'people named', 'directory', 'services', 'agency',
+    const badNameIndicators = [
+      'linkedin', 'jobs', 'hiring', 'careers', 'company', 'page', 'group', 'top ', 'profiles', 'people named',
+      'developer', 'engineer', 'manager', 'analyst', 'director', 'specialist', 'consultant', 'architect',
+      'expert', 'professional', 'freelance', 'services', 'agency', 'recruiter', 'student', 'intern', 'directory'
     ];
-    if (nonPersonPageIndicators.some(ind => nameLower.includes(ind))) return false;
-
-    // If the ENTIRE name is just a role title (e.g. "Software Engineer"),
-    // it's not a person. But if it's "John Engineer" we keep it.
-    const roleTitles = [
-      'developer', 'engineer', 'manager', 'analyst', 'director', 'specialist',
-      'consultant', 'architect', 'expert', 'professional', 'freelance',
-      'recruiter', 'student', 'intern',
-    ];
-    const nameWords = nameLower.split(/\s+/);
-    if (nameWords.length <= 2 && nameWords.every(w => roleTitles.includes(w) || ['senior', 'junior', 'lead', 'staff', 'principal', 'top'].includes(w))) {
-      return false;
-    }
-
-    return true;
+    return !badNameIndicators.some(ind => nameLower.includes(ind));
   }
 
   private roleMatches(candidateRole: string, roleFamily: string[]): boolean {
@@ -53,23 +36,13 @@ export class CandidateRankerService {
   private isFormerEmployee(candidateRole: string, snippet: string, companyLower: string): boolean {
     const text = `${candidateRole || ''} ${snippet || ''}`.toLowerCase();
     
-    // Only match unambiguous former-employment patterns.
-    // We intentionally exclude "past" and "previous" as standalone keywords because
-    // they appear in too many non-employment contexts like:
-    //   - "Over the past 5 years at Google" (means CURRENTLY at Google)
-    //   - "Previous projects include..." (not about former employer)
-    //   - "Past work includes Azure AI" (not about former employer)
-    
-    // Pattern 1: "former/formerly/ex-" closely before company (within ~30 chars of word/space)
-    const regexBefore = new RegExp(
-      `(?:former(?:ly)?|\\bex[\\-])[\\w\\s]{0,30}\\b${companyLower}\\b`, 'i'
-    );
+    // 1. Matches "former engineer at microsoft", "ex-microsoft", "past: microsoft"
+    // We use \bex[\-\s] to safely catch "ex-" or "ex " without matching words like "experience"
+    const regexBefore = new RegExp(`(?:former|past|previous|previously|formerly|\\bex[\\-\\s])[\\s\\w\\W]{0,60}\\b${companyLower}\\b`, 'i');
     if (regexBefore.test(text)) return true;
 
-    // Pattern 2: company followed closely by "(former)" or "- former" or "• formerly"
-    const regexAfter = new RegExp(
-      `\\b${companyLower}\\b[\\s\\-•·(]{0,5}(?:former(?:ly)?|\\bex\\b)`, 'i'
-    );
+    // 2. Matches "microsoft - former", "microsoft (past)", "microsoft • previous"
+    const regexAfter = new RegExp(`\\b${companyLower}\\b[\\s\\w\\W]{0,30}(?:former|past|previous|previously|formerly)`, 'i');
     if (regexAfter.test(text)) return true;
 
     return false;
@@ -81,20 +54,14 @@ export class CandidateRankerService {
     for (const reqCompany of requiredCompanies) {
       const reqLower = reqCompany.toLowerCase();
       
-      // Skip former employees — they used to work there but don't anymore
       if (this.isFormerEmployee(candidateRole, snippet, reqLower)) {
         continue;
       }
 
-      // Check the parsed company field
       if (candidateCompany && candidateCompany.toLowerCase() !== 'unknown' && candidateCompany.toLowerCase().includes(reqLower)) {
         return true;
       }
-      // Check if company appears in the role/title text
       if ((candidateRole || '').toLowerCase().includes(reqLower)) return true;
-      // Check if company appears in the snippet (Bug 3 fix: LinkedIn snippets
-      // often contain the company name even when it wasn't parsed into the company field)
-      if ((snippet || '').toLowerCase().includes(reqLower)) return true;
     }
     
     return false;
@@ -147,11 +114,6 @@ export class CandidateRankerService {
       if ((candidateRole || '').toLowerCase().includes(reqLower)) {
         return [25, `✓ Company (in title): ${reqCompany}`];
       }
-
-      // Also check snippet for company name (matches companyMatches logic)
-      if ((snippet || '').toLowerCase().includes(reqLower)) {
-        return [20, `✓ Company (in snippet): ${reqCompany}`];
-      }
     }
     
     return [0, `✗ Company: Not found (required: ${requiredCompanies.join(' OR ')})`];
@@ -181,12 +143,8 @@ export class CandidateRankerService {
     const estimatedExp = foundExp ?? seniorityExp;
 
     if (estimatedExp !== null) {
-      // Check if estimated experience falls within the required range
-      // When maxExp is 99 (open-ended), any exp >= minExp qualifies
-      if (estimatedExp >= minExp && (maxExp === 99 || estimatedExp <= maxExp)) {
-        return [15, `✓ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
-      }
-      // Close enough — within 2 years of the minimum
+      if (minExp <= estimatedExp && estimatedExp <= maxExp) return [15, `✓ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
+      if (estimatedExp >= minExp && maxExp === 99) return [15, `✓ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
       if (Math.abs(estimatedExp - minExp) <= 2) return [8, `△ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
       return [3, `✗ Experience: ~${estimatedExp} years (required: ${criteria.experienceDisplay})`];
     }
@@ -308,35 +266,15 @@ export class CandidateRankerService {
       
       for (const c of ranked) {
         let matchedCompany = 'Other';
-
-        // Priority 1: Match based on the parsed company field (most reliable)
         for (const reqComp of criteria.companies) {
           const reqLower = reqComp.toLowerCase();
-          if (c.company && c.company.toLowerCase() !== 'unknown' && c.company.toLowerCase().includes(reqLower)) {
+          if (
+            (c.company && c.company.toLowerCase() !== 'unknown' && c.company.toLowerCase().includes(reqLower)) ||
+            ((c.role || '').toLowerCase().includes(reqLower)) ||
+            ((c.snippet || '').toLowerCase().includes(reqLower))
+          ) {
             matchedCompany = reqComp;
             break;
-          }
-        }
-
-        // Priority 2: Match based on role text
-        if (matchedCompany === 'Other') {
-          for (const reqComp of criteria.companies) {
-            const reqLower = reqComp.toLowerCase();
-            if ((c.role || '').toLowerCase().includes(reqLower)) {
-              matchedCompany = reqComp;
-              break;
-            }
-          }
-        }
-
-        // Priority 3: Match based on snippet (least reliable — can have incidental mentions)
-        if (matchedCompany === 'Other') {
-          for (const reqComp of criteria.companies) {
-            const reqLower = reqComp.toLowerCase();
-            if ((c.snippet || '').toLowerCase().includes(reqLower)) {
-              matchedCompany = reqComp;
-              break;
-            }
           }
         }
         
